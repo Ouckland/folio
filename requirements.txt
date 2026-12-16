@@ -1,0 +1,18 @@
+# Web framework
+Django>=5.2,<5.3
+
+# Database
+psycopg[binary]>=3.2,<4.0
+
+# Environment configuration
+python-dotenv>=1.0,<2.0
+
+# PDF processing
+pypdf>=5.0,<7.0
+
+# Image processing (document thumbnails)
+Pillow>=11.0,<13.0
+
+# Static files and deployment
+whitenoise>=6.9,<7.0
+gunicorn>=23.0,<24.0
