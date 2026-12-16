@@ -16,8 +16,6 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import include, path
-from django.conf import settings
-from django.conf.urls.static import static
 from accounts.views import login_view, signup_view
 from libraries.views import dashboard
 from config.views import about, home, how_it_works
@@ -30,8 +28,6 @@ urlpatterns = [
     path('', home, name='home'),
     path('how-it-works/', how_it_works, name='how_it_works'),
     path('about/', about, name='about'),
+    path('libraries/<int:library_id>/documents/', include('documents.urls')),
     path('libraries/', include('libraries.urls')),
 ]
-
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

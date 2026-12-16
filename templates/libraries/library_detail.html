@@ -17,10 +17,11 @@
             </form>
         </div>
     </header>
-    <div class="workspace-placeholder">
-        <p class="eyebrow">Workspace</p>
-        <h2>Your spatial canvas is ready for Phase 2</h2>
-        <p>Document upload and canvas interactions will be added in later phases.</p>
+    <div class="workspace-placeholder document-entry">
+        <p class="eyebrow">Documents</p>
+        <h2>{{ documents|length }} document{{ documents|length|pluralize }} in this library</h2>
+        <p>Upload PDFs, keep your materials organized, and read them here.</p>
+        <a class="primary-button" href="{% url 'documents:library' library_id=library.pk %}">Manage documents</a>
     </div>
 </section>
 {% endblock %}

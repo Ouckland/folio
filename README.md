@@ -121,6 +121,13 @@ Live Google login cannot be validated until real OAuth credentials and redirect 
 - `DJANGO_ALLOWED_HOSTS`
 - `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+- `MAX_PDF_UPLOAD_SIZE_MB` (optional; defaults to `25`)
+
+### Phase 2 — PDF documents
+
+Authenticated users can upload PDFs into their own libraries, manage document titles and files, and read PDFs with the built-in PDF.js reader. Uploads are limited to 25 MB by default; set `MAX_PDF_UPLOAD_SIZE_MB` to change the limit. The setting must be a positive integer.
+
+PDF files are private and are delivered through authenticated, ownership-checked routes. Do not configure a web server or CDN to expose the `media/` directory publicly. PDF.js 4.10.38 and its worker are loaded from cdnjs; serving the reader therefore requires browser access to that CDN.
 
 ### Tests
 

@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Folio{% endblock %}</title>
     <link rel="stylesheet" href="{% static 'css/app.css' %}">
+    <link rel="stylesheet" href="{% static 'css/documents.css' %}">
 </head>
 <body>
     <div class="cursor-glow" aria-hidden="true"></div>
@@ -30,5 +31,6 @@
         {% block content %}{% endblock %}
     </main>
     <script src="{% static 'js/app.js' %}" defer></script>
+    {% block scripts %}{% endblock %}
 </body>
 </html>

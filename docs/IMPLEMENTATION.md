@@ -1,10 +1,10 @@
 # Folio — Implementation Tracker
 
-## Current Phase: Phase 1 — Project Foundation
+## Current Phase: Phase 2 — Document Management and PDF Reading
 
-**Objective:** Establish the initial Django application, database structure and library dashboard.
+**Objective:** Securely manage private library PDFs and read them in the browser.
 
-Only Phase 1 tasks should be actively implemented until this phase is completed.
+Phase 1 is implemented. Phase 3 (the spatial canvas) remains out of scope until Phase 2 is complete.
 
 ---
 
@@ -137,7 +137,7 @@ Status: Pending
 6. Update this document as tasks are completed.
 7. Update `ARCHITECTURE.md` when architectural decisions change.
 
-**Next milestone:** Phase 1 implementation verified and ready for Phase 2 planning.
+**Next milestone:** Complete and verify the document-management and PDF-reading workflows.
 
 ## Phase 1 Progress
 
@@ -195,3 +195,38 @@ Status: Pending
 - [x] Important ownership and custom-user behavior has test coverage.
 
 **Phase 1 status:** Implemented, with live Google OAuth configuration pending credentials. The completion criteria requiring live authentication are not fully satisfied until credentials are available and tested.
+
+## Phase 2 — Document Management and PDF Reading
+
+### Upload and metadata
+- [x] Add server-side PDF extension, signature, parser, encryption, and size validation.
+- [x] Save a default filename-derived title, original filename, byte size, page count, upload date, and processing status.
+- [x] Keep upload validation in forms and PDF parsing/file lifecycle helpers in `documents`.
+- [x] Add `MAX_PDF_UPLOAD_SIZE_MB` (default: 25 MB) to settings and `.env.example`.
+- [x] Add a database migration for document page counts.
+
+### Document management and ownership
+- [x] List only documents in an authenticated user's owned library.
+- [x] Support rename, validated PDF replacement, owned download, and delete with stored-file cleanup.
+- [x] Protect reader and PDF-file routes with authentication and library ownership checks.
+- [x] Remove Django's public debug media route so stored PDFs are served only through protected views.
+- [x] Add upload progress and validation feedback, empty states, metadata, and processing status.
+
+### PDF reader
+- [x] Integrate pinned PDF.js 4.10.38 for page rendering.
+- [x] Add page navigation, zoom, fit-to-width, selectable text, and document search.
+- [x] Fit pages to the viewport by default and adapt to mobile widths.
+- [x] Verify the reader and document-management pages in desktop and mobile browsers.
+
+### Tests and completion checks
+- [x] Cover upload, invalid/corrupt/encrypted/oversized PDF rejection, listing metadata, and file lifecycle.
+- [x] Cover login requirements, cross-user access, owned-library enforcement, and protected reader/file/download routes.
+- [x] Run Django system checks, migration checks, and the full project test suite.
+- [x] Complete desktop and mobile browser verification.
+
+### Phase 2 implementation notes
+- PDF parsing is synchronous and uses the existing `pypdf` dependency; no background worker was introduced.
+- PDF.js and its worker are loaded as pinned ES modules from cdnjs; PDF content remains served by Folio.
+- Local media storage remains under `MEDIA_ROOT`; deployers must not expose that directory as a public static/media URL.
+- Deleting a library also removes the stored PDFs for its cascaded documents.
+- No Konva canvas or spatial-workspace interactions were added.

@@ -43,7 +43,27 @@ Folio is initially being developed as a personal-use product, with the architect
 
 ---
 
-## Phase 2 — Spatial Library Canvas
+## Phase 2 — Document Management and PDF Reading
+
+**Objective:** Let authenticated users manage private PDF collections and read documents inside Folio.
+
+### Planned work
+- Upload PDFs into an owned library with server-side validation and metadata extraction.
+- List, rename, replace, download, and delete library documents.
+- Enforce authentication and library ownership for every document and file endpoint.
+- Render PDFs in-browser with PDF.js, including page navigation, zoom, fit-to-width, text selection, and search.
+- Provide responsive document-management and reader interfaces.
+- Keep stored PDFs private behind authenticated file-serving views.
+
+### Completion criteria
+- Users can upload valid PDFs and receive clear feedback for invalid, corrupted, oversized, or password-protected files.
+- Document metadata and file lifecycle operations work reliably.
+- Users cannot view, download, change, or delete documents outside their owned libraries.
+- The reader works on desktop and mobile without rendering pages in Konva.
+
+---
+
+## Phase 3 — Spatial Library Canvas
 
 **Objective:** Transform libraries into interactive spatial workspaces.
 
@@ -62,27 +82,6 @@ Folio is initially being developed as a personal-use product, with the architect
 - Documents can be arranged spatially.
 - Canvas positions persist between sessions.
 - Users can navigate around the workspace smoothly.
-
----
-
-## Phase 3 — PDF Reader and Nested Navigation
-
-**Objective:** Make PDFs readable within the Folio environment.
-
-### Planned work
-- Implement PDF uploads.
-- Integrate PDF.js.
-- Build the document reader.
-- Support page navigation and scrolling.
-- Implement document zoom.
-- Build navigation between library, document and page views.
-- Preserve navigation context when returning to the canvas.
-
-### Completion criteria
-- Users can upload and open PDFs.
-- Documents render correctly.
-- Users can navigate pages and zoom.
-- Users can move between the canvas and reader without losing their place.
 
 ---
 
@@ -150,10 +149,10 @@ These can be reconsidered after the core product is working.
 
 | Phase | Status |
 |---|---|
-| Phase 1 — Project Foundation | Not started |
-| Phase 2 — Spatial Canvas | Not started |
-| Phase 3 — PDF Reader | Not started |
+| Phase 1 — Project Foundation | Implemented |
+| Phase 2 — Document Management and PDF Reading | In progress |
+| Phase 3 — Spatial Canvas | Not started |
 | Phase 4 — AI Intelligence | Not started |
 | Phase 5 — Knowledge Connections | Not started |
 
-**Current focus:** Phase 1 only.
+**Current focus:** Complete and verify Phase 2. Do not begin the spatial canvas until this phase is complete.

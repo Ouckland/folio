@@ -142,6 +142,9 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+MAX_PDF_UPLOAD_SIZE_MB = int(os.getenv('MAX_PDF_UPLOAD_SIZE_MB', '25'))
+if MAX_PDF_UPLOAD_SIZE_MB < 1:
+    raise ValueError('MAX_PDF_UPLOAD_SIZE_MB must be a positive integer.')
 STORAGES = {
     'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
     'staticfiles': {

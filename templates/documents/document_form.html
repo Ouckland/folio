@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}{% if mode == 'rename' %}Rename{% else %}Replace{% endif %} · {{ document.title }} · Folio{% endblock %}
+
+{% block content %}
+<section class="page-shell document-edit-page">
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="{% url 'libraries:dashboard' %}">Libraries</a>
+        <span aria-hidden="true">/</span>
+        <a href="{% url 'libraries:detail' library.pk %}">{{ library.name }}</a>
+        <span aria-hidden="true">/</span>
+        <a href="{% url 'documents:library' library_id=library.pk %}">Documents</a>
+        <span aria-hidden="true">/</span>
+        <span>{% if mode == 'rename' %}Rename{% else %}Replace{% endif %}</span>
+    </nav>
+    <div class="document-edit-card">
+        <p class="eyebrow">{% if mode == 'rename' %}Document details{% else %}Update file{% endif %}</p>
+        <h1>{% if mode == 'rename' %}Rename document{% else %}Replace PDF{% endif %}</h1>
+        <p class="muted-copy">{{ document.title }}{% if mode == 'replace' %} · {{ document.original_filename }}{% endif %}</p>
+        {% if mode == 'rename' %}
+            <form method="post" class="document-edit-form">
+        {% else %}
+            <form method="post" enctype="multipart/form-data" class="document-edit-form">
+        {% endif %}
+            {% csrf_token %}
+            {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+            {{ form.as_p }}
+            {% if mode == 'replace' %}<p class="field-hint">PDF files only · Up to {{ max_upload_mb }} MB. The existing PDF is kept if validation fails.</p>{% endif %}
+            <div class="edit-actions">
+                <button class="primary-button" type="submit">{% if mode == 'rename' %}Save title{% else %}Replace PDF{% endif %}</button>
+                <a class="quiet-button" href="{% url 'documents:library' library_id=library.pk %}">Cancel</a>
+            </div>
+        </form>
+    </div>
+</section>
+{% endblock %}

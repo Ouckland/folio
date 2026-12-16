@@ -105,6 +105,7 @@ Initial fields:
 - file
 - original_filename
 - file_size
+- page_count
 - processing_status
 - created_at
 - updated_at
@@ -176,6 +177,10 @@ Development should use local media storage.
 
 Production storage can be reconsidered before deployment.
 
+PDF files are private user data. Do not expose `MEDIA_ROOT` through a public web-server or CDN route. Document reader, inline-file, and download requests must pass through authenticated views that verify the owning library. The default upload cap is 25 MB and is configurable with `MAX_PDF_UPLOAD_SIZE_MB`.
+
+PDF uploads are checked for a `.pdf` extension, PDF signature, size, encryption, and parseability. `pypdf` extracts the page count synchronously. PDF.js 4.10.38 is loaded as pinned ES modules from cdnjs for browser rendering; the document bytes are still fetched from Folio's protected file endpoint.
+
 ## 7. Security and Data Ownership
 
 - Users must only access their own libraries and documents.
@@ -205,4 +210,12 @@ Production storage can be reconsidered before deployment.
 - Authentication is implemented with Django Allauth and the Google provider; local password authentication is not part of the user experience.
 - PostgreSQL is selected when `POSTGRES_DB` is set. SQLite remains a development fallback for environments without a database server.
 - Library routes always filter by `owner=request.user`; templates do not provide the security boundary.
-- Canvas models are persisted for Phase 2 foundations but no canvas interactions are exposed in Phase 1.
+- Canvas models are persisted as foundations for Phase 3, but no canvas interactions are exposed until that phase.
+
+## Phase 2 Implementation Decisions
+
+- Document access is scoped through `Library.owner`; document IDs alone are never used as an authorization boundary.
+- PDFs are served only through private inline and download endpoints. Django's debug-only public media route is disabled.
+- Replacement validates the new PDF before changing the saved document; failed validation preserves the existing file.
+- Synchronous PDF parsing is adequate for the current 25 MB limit. Revisit background processing if usage or latency warrants it.
+- The PDF reader uses PDF.js independently of Konva. Spatial-canvas functionality remains Phase 3.

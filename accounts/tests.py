@@ -55,6 +55,9 @@ class UnifiedAuthenticationPageTests(TestCase):
             get_user_model().objects.filter(email='new-member@example.com').exists()
         )
 
+    @override_settings(SOCIALACCOUNT_PROVIDERS={
+        'google': {'APP': {'client_id': '', 'secret': ''}}
+    })
     def test_google_sign_in_is_hidden_when_not_configured(self):
         response = self.client.get(reverse('account_login'))
 

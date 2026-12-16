@@ -1,6 +1,3 @@
-from django.db import models
-
-# Create your models here.
 from django.core.exceptions import ValidationError
 from django.db import models
 from libraries.models import Library
@@ -23,6 +20,7 @@ class Document(models.Model):
     file = models.FileField(upload_to='documents/%Y/%m/', validators=[validate_pdf])
     original_filename = models.CharField(max_length=255)
     file_size = models.PositiveBigIntegerField(default=0)
+    page_count = models.PositiveIntegerField(blank=True, null=True)
     processing_status = models.CharField(max_length=20, choices=ProcessingStatus.choices, default=ProcessingStatus.PENDING)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

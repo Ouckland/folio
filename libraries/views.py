@@ -32,7 +32,12 @@ def library_create(request):
 @login_required
 def library_detail(request, pk):
     library = get_object_or_404(Library, pk=pk, owner=request.user)
-    return render(request, 'libraries/library_detail.html', {'library': library})
+    documents = library.documents.all()
+    return render(
+        request,
+        'libraries/library_detail.html',
+        {'library': library, 'documents': documents},
+    )
 
 
 @login_required
@@ -52,5 +57,12 @@ def library_edit(request, pk):
 @require_POST
 def library_delete(request, pk):
     library = get_object_or_404(Library, pk=pk, owner=request.user)
+    stored_files = [
+        (document.file.storage, document.file.name)
+        for document in library.documents.all()
+        if document.file
+    ]
     library.delete()
+    for storage, stored_name in stored_files:
+        storage.delete(stored_name)
     return redirect('libraries:dashboard')
