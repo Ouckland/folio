@@ -1,5 +1,7 @@
+import json
+
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 
@@ -86,6 +88,86 @@ class UnifiedAuthenticationPageTests(TestCase):
             with self.subTest(route_name=route_name):
                 response = self.client.get(reverse(route_name))
                 self.assertContains(response, 'Continue with Google')
+
+
+class ThemePreferenceTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user('theme@example.com', 'password')
+        self.other_user = User.objects.create_user('other-theme@example.com', 'password')
+        self.theme_url = reverse('account_theme_preference')
+
+    def test_new_users_default_to_dark_theme(self):
+        self.assertEqual(self.user.theme_preference, 'dark')
+
+    def test_authenticated_account_settings_use_the_shared_product_shell(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('account_email'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-product-shell')
+        self.assertContains(response, 'data-product-sidebar-collapse')
+        self.assertContains(response, 'css/product-shell.css', html=False)
+
+    def test_authenticated_user_can_save_theme_to_their_account(self):
+        self.client.force_login(self.user)
+        response = self.client.post(
+            self.theme_url,
+            data=json.dumps({'theme': 'light'}),
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {'theme': 'light'})
+        self.user.refresh_from_db()
+        self.other_user.refresh_from_db()
+        self.assertEqual(self.user.theme_preference, 'light')
+        self.assertEqual(self.other_user.theme_preference, 'dark')
+
+    def test_invalid_theme_and_malformed_payload_are_rejected(self):
+        self.client.force_login(self.user)
+        invalid_theme = self.client.post(
+            self.theme_url,
+            data=json.dumps({'theme': 'system'}),
+            content_type='application/json',
+        )
+        malformed = self.client.post(
+            self.theme_url,
+            data='{',
+            content_type='application/json',
+        )
+
+        self.assertEqual(invalid_theme.status_code, 400)
+        self.assertEqual(malformed.status_code, 400)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.theme_preference, 'dark')
+
+    def test_theme_update_requires_authentication_and_csrf(self):
+        unauthenticated = self.client.post(
+            self.theme_url,
+            data=json.dumps({'theme': 'light'}),
+            content_type='application/json',
+        )
+        self.assertEqual(unauthenticated.status_code, 302)
+
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.user)
+        csrf_client.get(reverse('libraries:dashboard'))
+        rejected = csrf_client.post(
+            self.theme_url,
+            data=json.dumps({'theme': 'light'}),
+            content_type='application/json',
+        )
+        self.assertEqual(rejected.status_code, 403)
+
+        token = csrf_client.cookies['csrftoken'].value
+        accepted = csrf_client.post(
+            self.theme_url,
+            data=json.dumps({'theme': 'light'}),
+            content_type='application/json',
+            HTTP_X_CSRFTOKEN=token,
+        )
+        self.assertEqual(accepted.status_code, 200)
 
     @override_settings(SOCIALACCOUNT_PROVIDERS={
         'google': {

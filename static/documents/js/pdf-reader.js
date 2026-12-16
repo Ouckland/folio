@@ -22,6 +22,7 @@ if (reader) {
     const searchCount = reader.querySelector('[data-search-count]');
     const previousSearchButton = reader.querySelector('[data-search-previous]');
     const nextSearchButton = reader.querySelector('[data-search-next]');
+    const closeReaderButton = reader.querySelector('[data-close-reader]');
 
     let pdfDocument;
     let currentPage = 1;
@@ -247,6 +248,18 @@ if (reader) {
         if (pdfDocument && scale === 0) {
             renderPage().catch((error) => showError(`Could not resize this page: ${error.message}`));
         }
+    });
+
+    closeReaderButton?.addEventListener('click', () => {
+        if (window.parent !== window) {
+            window.parent.postMessage({type: 'folio:reader-close'}, window.location.origin);
+        }
+    });
+
+    window.addEventListener('message', (event) => {
+        if (event.origin !== window.location.origin || event.data?.type !== 'folio:theme') return;
+        if (!['dark', 'light'].includes(event.data.theme)) return;
+        document.body.dataset.theme = event.data.theme;
     });
 
     import(`${PDFJS_BASE_URL}/pdf.min.mjs`).then(async (pdfjs) => {

@@ -1,0 +1,64 @@
+<svg class="folio-icon{% if icon_class %} {{ icon_class }}{% endif %}"
+     data-icon="{{ name }}"
+     width="{{ size|default:18 }}" height="{{ size|default:18 }}"
+     viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+     stroke-linecap="round" stroke-linejoin="round"
+     aria-hidden="true" focusable="false">
+    {% if name == "search" %}
+        <circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path>
+    {% elif name == "plus" %}
+        <path d="M12 5v14M5 12h14"></path>
+    {% elif name == "arrow-up-right" %}
+        <path d="M7 17 17 7M7 7h10v10"></path>
+    {% elif name == "star" %}
+        <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z"></path>
+    {% elif name == "folder" %}
+        <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h5l2 2h8A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"></path>
+    {% elif name == "clock" %}
+        <circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path>
+    {% elif name == "settings" %}
+        <path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"></path>
+        <path d="m19.4 15 .1.1 1.1.9-1.2 2.1-1.4-.5-.2.1a8 8 0 0 1-1.5.9l-.2.1-.2 1.5h-2.4l-.2-1.5-.2-.1a8 8 0 0 1-1.5-.9l-.2-.1-1.4.5-1.2-2.1 1.1-.9.1-.2a7 7 0 0 1 0-1.8l-.1-.2-1.1-.9 1.2-2.1 1.4.5.2-.1a8 8 0 0 1 1.5-.9l.2-.1.2-1.5h2.4l.2 1.5.2.1a8 8 0 0 1 1.5.9l.2.1 1.4-.5 1.2 2.1-1.1.9-.1.2a7 7 0 0 1 0 1.8Z"></path>
+    {% elif name == "panel-left" %}
+        <rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16"></path>
+    {% elif name == "menu" %}
+        <path d="M4 6h16M4 12h16M4 18h16"></path>
+    {% elif name == "close" %}
+        <path d="m18 6-12 12M6 6l12 12"></path>
+    {% elif name == "sun" %}
+        <circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path>
+    {% elif name == "moon" %}
+        <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"></path>
+    {% elif name == "log-out" %}
+        <path d="M10 17l5-5-5-5m5 5H3"></path><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"></path>
+    {% elif name == "file-text" %}
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+        <path d="M14 2v6h6M8 13h8m-8 4h8"></path>
+    {% elif name == "upload" %}
+        <path d="M12 16V4m-4 4 4-4 4 4"></path><path d="M20 16.5v3A1.5 1.5 0 0 1 18.5 21h-13A1.5 1.5 0 0 1 4 19.5v-3"></path>
+    {% elif name == "scan" %}
+        <path d="M7 3H5a2 2 0 0 0-2 2v2m14-4h2a2 2 0 0 1 2 2v2M3 17v2a2 2 0 0 0 2 2h2m14-4v2a2 2 0 0 1-2 2h-2M7 12h10"></path>
+    {% elif name == "zoom-in" %}
+        <circle cx="10.8" cy="10.8" r="7"></circle><path d="m16 16 5 5m-10.2-13v5.6m-2.8-2.8h5.6"></path>
+    {% elif name == "zoom-out" %}
+        <circle cx="10.8" cy="10.8" r="7"></circle><path d="m16 16 5 5m-13-10.2h5.6"></path>
+    {% elif name == "book-open" %}
+        <path d="M12 7v14m0-14C9 4 5 4 3 5v13c2-1 6-1 9 2m0-13c3-3 7-3 9-2v13c-2-1-6-1-9 2"></path>
+    {% elif name == "user-round-plus" %}
+        <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m8-14a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm6 1v6m-3-3h6"></path>
+    {% elif name == "bell" %}
+        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12h4"></path>
+    {% elif name == "chevron-left" %}
+        <path d="m15 18-6-6 6-6"></path>
+    {% elif name == "chevron-right" %}
+        <path d="m9 18 6-6-6-6"></path>
+    {% elif name == "trash" %}
+        <path d="M3 6h18m-2 0-.9 14H5.9L5 6m4 0V4h6v2m-5 4v6m4-6v6"></path>
+    {% elif name == "rotate-ccw" %}
+        <path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"></path><path d="M3 3v5h5"></path>
+    {% elif name == "more-horizontal" %}
+        <circle cx="5" cy="12" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle>
+    {% elif name == "sparkles" %}
+        <path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Zm7 12 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15ZM5 2l.8 2.2L8 5l-2.2.8L5 8l-.8-2.2L2 5l2.2-.8L5 2Z"></path>
+    {% endif %}
+</svg>

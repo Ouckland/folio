@@ -1,33 +1,244 @@
 {% extends "base.html" %}
-{% block title %}Your libraries — Folio{% endblock %}
-{% block content %}
-<section class="page-shell">
-    <header class="page-header">
-        <div data-reveal>
-            <p class="eyebrow">My workspace</p>
-            <h1>Libraries</h1>
-        </div>
-        <a class="primary-button magnetic" href="{% url 'libraries:create' %}" data-reveal><span>New library</span></a>
-    </header>
+{% load static %}
 
-    {% if libraries %}
-    <div class="library-grid">
-        {% for library in libraries %}
-        <a class="library-card motion-card" href="{% url 'libraries:detail' pk=library.pk %}" data-motion="tilt" data-reveal style="--i: {{ forloop.counter0 }}">
-            <span class="card-index">{{ forloop.counter|stringformat:"02d" }}</span>
-            <h2>{{ library.name }}</h2>
-            <p>{{ library.description|default:"No description yet."|truncatewords:18 }}</p>
-            <span class="card-meta">{{ library.documents.count }} document{{ library.documents.count|pluralize }}</span>
+{% block title %}Projects — Folio{% endblock %}
+{% block body_class %}project-workspace-body{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/project-workspace.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="project-studio" data-project-studio>
+    <aside class="project-sidebar" data-project-sidebar aria-label="Project navigation">
+        <div class="sidebar-brand-row">
+            <a class="studio-wordmark" href="{% url 'libraries:dashboard' %}" aria-label="Folio projects">
+                folio<span>.</span>
+            </a>
+            <button class="sidebar-collapse-button" type="button" data-sidebar-toggle
+                    aria-label="Collapse sidebar" title="Collapse sidebar" aria-expanded="true">
+                {% include "components/icon.html" with name="panel-left" %}
+            </button>
+        </div>
+
+        <label class="project-search">
+            {% include "components/icon.html" with name="search" %}
+            <span class="visually-hidden">Search projects</span>
+            <input type="search" placeholder="Search projects" data-project-search>
+            <kbd>/</kbd>
+        </label>
+
+        <a class="sidebar-create-project" href="{% url 'libraries:create' %}" data-project-create>
+            {% include "components/icon.html" with name="plus" size=20 %}
+            <span>Create project</span>
         </a>
-        {% endfor %}
+
+        <nav class="sidebar-primary-nav" aria-label="Projects">
+            <button class="sidebar-nav-link is-active" type="button" data-project-filter="all" aria-pressed="true">
+                {% include "components/icon.html" with name="folder" %}
+                <span>All projects</span>
+                <span class="sidebar-nav-count">{{ projects|length }}</span>
+            </button>
+            <button class="sidebar-nav-link" type="button" data-project-filter="favorites" aria-pressed="false">
+                {% include "components/icon.html" with name="star" %}
+                <span>Starred</span>
+                <span class="sidebar-nav-count">{{ favorite_projects|length }}</span>
+            </button>
+        </nav>
+
+        <div class="sidebar-section sidebar-recents">
+            <div class="sidebar-section-heading">
+                <span>Recent projects</span>
+                {% include "components/icon.html" with name="clock" size=15 %}
+            </div>
+            {% for project in recent_projects %}
+            <a class="sidebar-recent-link" href="{% url 'libraries:detail' pk=project.library.pk %}"
+               title="{{ project.library.name }}" data-open-project>
+                <span class="recent-project-mark">{{ forloop.counter|stringformat:"02d" }}</span>
+                <span>{{ project.library.name }}</span>
+            </a>
+            {% empty %}
+            <p class="sidebar-empty-copy">Your projects will appear here.</p>
+            {% endfor %}
+        </div>
+
+        <div class="sidebar-section sidebar-favorites">
+            <div class="sidebar-section-heading">
+                <span>Starred projects</span>
+                {% include "components/icon.html" with name="star" size=15 %}
+            </div>
+            {% for project in favorite_projects %}
+            <a class="sidebar-recent-link sidebar-favorite-link" href="{% url 'libraries:detail' pk=project.library.pk %}"
+               title="{{ project.library.name }}" data-open-project>
+                {% include "components/icon.html" with name="star" size=15 %}
+                <span>{{ project.library.name }}</span>
+            </a>
+            {% empty %}
+            <p class="sidebar-empty-copy">Star a project to keep it close.</p>
+            {% endfor %}
+        </div>
+
+        <div class="sidebar-bottom">
+            <a class="sidebar-account-link" href="{% url 'account_email' %}" title="Account settings">
+                {% include "components/icon.html" with name="settings" %}
+                <span>Account settings</span>
+            </a>
+            <button class="theme-toggle sidebar-theme-toggle" type="button" data-theme-toggle
+                    title="{% if user.theme_preference == 'dark' %}Switch to light theme{% else %}Switch to dark theme{% endif %}"
+                    aria-label="{% if user.theme_preference == 'dark' %}Switch to light theme{% else %}Switch to dark theme{% endif %}"
+                    aria-pressed="{% if user.theme_preference == 'light' %}true{% else %}false{% endif %}">
+                <span class="theme-toggle-icon" data-theme-icon data-theme="{{ user.theme_preference }}" aria-hidden="true">
+                    {% include "components/icon.html" with name="sun" %}
+                    {% include "components/icon.html" with name="moon" %}
+                </span>
+                <span data-theme-label>{% if user.theme_preference == 'dark' %}Light appearance{% else %}Dark appearance{% endif %}</span>
+            </button>
+            <span class="theme-status sidebar-theme-status" data-theme-status role="status" aria-live="polite"></span>
+            <div class="sidebar-user">
+                <span class="sidebar-avatar" aria-hidden="true">{{ user.email|first|upper }}</span>
+                <span class="sidebar-user-name" title="{{ user.email }}">{{ user.display_name|default:user.email }}</span>
+                <form method="post" action="{% url 'account_logout' %}">
+                    {% csrf_token %}
+                    <button class="sidebar-logout" type="submit" title="Log out" aria-label="Log out">
+                        {% include "components/icon.html" with name="log-out" %}
+                    </button>
+                </form>
+            </div>
+        </div>
+    </aside>
+
+    <div class="project-main">
+        <header class="project-topbar">
+            <button class="mobile-sidebar-toggle" type="button" data-sidebar-toggle
+                    aria-label="Open project navigation" title="Open project navigation" aria-expanded="false">
+                {% include "components/icon.html" with name="menu" %}
+            </button>
+            <div class="project-breadcrumbs">
+                <span>FOLIO</span>
+                {% include "components/icon.html" with name="chevron-right" size=14 %}
+                <span>PROJECT SPACE</span>
+            </div>
+            <p class="project-topbar-note">A canvas for every question.</p>
+        </header>
+
+        <section class="project-overview" aria-labelledby="projects-heading">
+            <div class="project-overview-heading">
+                <div>
+                    <p class="project-eyebrow">YOUR KNOWLEDGE WORKSPACE</p>
+                    <h1 id="projects-heading">Projects<span>.</span></h1>
+                    <p class="project-overview-copy">Each project is its own space to gather materials, explore ideas, and build understanding.</p>
+                </div>
+                <a class="project-create-button" href="{% url 'libraries:create' %}" data-project-create>
+                    {% include "components/icon.html" with name="plus" size=20 %}
+                    <span>Create project</span>
+                    {% include "components/icon.html" with name="arrow-up-right" size=18 icon_class="project-create-arrow" %}
+                </a>
+            </div>
+
+            <div class="project-overview-meta">
+                <span><b>{{ projects|length|stringformat:"02d" }}</b> PROJECT{{ projects|length|pluralize:"S" }}</span>
+                <span class="overview-meta-divider" aria-hidden="true"></span>
+                <span>PRIVATE / PERSONAL</span>
+                <label class="overview-search">
+                    {% include "components/icon.html" with name="search" size=17 %}
+                    <span class="visually-hidden">Search projects</span>
+                    <input type="search" placeholder="Find a project" data-project-search>
+                </label>
+            </div>
+
+            {% if projects %}
+            <div class="project-grid" data-project-grid>
+                {% for project in projects %}
+                <article class="project-card"
+                         data-project-card
+                         data-favorite="{{ project.library.is_favorite|yesno:'true,false' }}"
+                         data-search="{{ project.library.name }} {{ project.library.description }}">
+                    <div class="project-card-topline">
+                        <span>PROJECT / {{ forloop.counter|stringformat:"02d" }}</span>
+                        <div class="project-card-actions">
+                            <form method="post" action="{% url 'libraries:favorite' pk=project.library.pk %}">
+                                {% csrf_token %}
+                                <button class="icon-button favorite-button{% if project.library.is_favorite %} is-favorite{% endif %}"
+                                        type="submit"
+                                        title="{% if project.library.is_favorite %}Remove from starred projects{% else %}Star project{% endif %}"
+                                        aria-label="{% if project.library.is_favorite %}Remove {{ project.library.name }} from starred projects{% else %}Star {{ project.library.name }}{% endif %}"
+                                        aria-pressed="{{ project.library.is_favorite|yesno:'true,false' }}">
+                                    {% include "components/icon.html" with name="star" %}
+                                </button>
+                            </form>
+                            <a class="icon-button" href="{% url 'libraries:edit' pk=project.library.pk %}"
+                               title="Project settings" aria-label="Project settings for {{ project.library.name }}">
+                                {% include "components/icon.html" with name="settings" %}
+                            </a>
+                        </div>
+                    </div>
+
+                    <a class="project-card-link" href="{% url 'libraries:detail' pk=project.library.pk %}" data-open-project>
+                        <div class="project-preview{% if not project.preview_items %} is-empty{% endif %}"
+                             aria-label="{% if project.preview_items %}Canvas preview with {{ project.document_count }} documents{% else %}Empty project canvas{% endif %}">
+                            <div class="project-preview-grid" aria-hidden="true"></div>
+                            {% for item in project.preview_items %}
+                            <span class="project-preview-object"
+                                  style="--preview-left:{{ item.left }}%;--preview-top:{{ item.top }}%;--preview-width:{{ item.width }}%;--preview-height:{{ item.height }}%;--preview-index:{{ item.index }};">
+                                <span class="preview-object-index">{{ item.index|stringformat:"02d" }}</span>
+                                <span class="preview-object-title">{{ item.title|truncatechars:22 }}</span>
+                            </span>
+                            {% empty %}
+                            <span class="project-preview-empty">
+                                {% include "components/icon.html" with name="sparkles" size=26 %}
+                                <span>EMPTY CANVAS / READY FOR IDEAS</span>
+                            </span>
+                            {% endfor %}
+                            <span class="project-preview-coordinate">FOLIO / SPATIAL STUDY</span>
+                        </div>
+                        <div class="project-card-copy">
+                            <div>
+                                <h2>{{ project.library.name }}</h2>
+                                <p>{{ project.library.description|default:"A new space for your materials and ideas."|truncatewords:18 }}</p>
+                            </div>
+                            <span class="project-open-indicator" aria-hidden="true">
+                                {% include "components/icon.html" with name="arrow-up-right" %}
+                            </span>
+                        </div>
+                    </a>
+
+                    <footer class="project-card-footer">
+                        <span>{% include "components/icon.html" with name="file-text" size=15 %} {{ project.document_count }} MATERIAL{{ project.document_count|pluralize:"S" }}</span>
+                        <span>UPDATED {{ project.last_activity|date:"M j, Y"|upper }}</span>
+                    </footer>
+                </article>
+                {% endfor %}
+            </div>
+            <div class="project-no-results" data-project-no-results hidden role="status" aria-live="polite">
+                <p class="project-eyebrow">NO MATCHES</p>
+                <h2>No projects found.</h2>
+                <p>Try another search or switch back to all projects.</p>
+                <button class="text-action" type="button" data-project-filter="all">
+                    {% include "components/icon.html" with name="folder" %}
+                    Show all projects
+                </button>
+            </div>
+            {% else %}
+            <div class="project-empty-state">
+                <div class="empty-state-orbit" aria-hidden="true">
+                    {% include "components/icon.html" with name="sparkles" size=34 %}
+                </div>
+                <p class="project-eyebrow">A FRESH CANVAS</p>
+                <h2>Start with a question.</h2>
+                <p>Create a project and Folio will prepare a persistent canvas for your documents and ideas.</p>
+                <a class="project-create-button" href="{% url 'libraries:create' %}" data-project-create>
+                    {% include "components/icon.html" with name="plus" size=20 %}
+                    <span>Create your first project</span>
+                </a>
+            </div>
+            {% endif %}
+
+            <p class="project-opening-status" data-project-status role="status" aria-live="polite" hidden></p>
+        </section>
     </div>
-    {% else %}
-    <div class="empty-state">
-        <p class="eyebrow">A fresh beginning</p>
-        <h2>Create your first library</h2>
-        <p>Bring a subject, course, or research topic into one focused space.</p>
-        <a class="primary-button" href="{% url 'libraries:create' %}">Create library</a>
-    </div>
-    {% endif %}
-</section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'libraries/js/project-workspace.js' %}" defer></script>
 {% endblock %}

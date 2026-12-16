@@ -1,0 +1,77 @@
+<aside class="product-sidebar" id="product-sidebar" data-product-sidebar aria-label="Folio navigation">
+    <div class="product-sidebar-brand-row">
+        <a class="product-sidebar-wordmark" href="{% url 'libraries:dashboard' %}" aria-label="Folio projects">folio<span>.</span></a>
+        <button class="product-sidebar-collapse" type="button" data-product-sidebar-collapse
+                aria-label="Collapse sidebar" title="Collapse sidebar" aria-expanded="true">
+            {% include "components/icon.html" with name="panel-left" %}
+        </button>
+    </div>
+
+    <a class="product-sidebar-create" href="{% url 'libraries:create' %}" title="Create project">
+        {% include "components/icon.html" with name="plus" size=20 %}
+        <span>Create project</span>
+    </a>
+
+    <nav class="product-sidebar-nav" aria-label="Projects">
+        <a class="product-sidebar-link" href="{% url 'libraries:dashboard' %}" title="All projects">
+            {% include "components/icon.html" with name="folder" %}
+            <span>All projects</span>
+        </a>
+        <a class="product-sidebar-link" href="{% url 'libraries:dashboard' %}?filter=favorites" title="Starred projects">
+            {% include "components/icon.html" with name="star" %}
+            <span>Starred projects</span>
+        </a>
+    </nav>
+
+    {% if library %}
+    <section class="product-sidebar-project">
+        <p class="product-sidebar-section-label">Current project</p>
+        <p class="product-sidebar-project-name" title="{{ library.name }}">{{ library.name }}</p>
+        <nav class="product-sidebar-nav" aria-label="Current project">
+            <a class="product-sidebar-link{% if request.resolver_match.namespace == 'workspace' or request.resolver_match.url_name == 'detail' %} is-active{% endif %}"
+               href="{% url 'libraries:detail' pk=library.pk %}" title="Canvas">
+                {% include "components/icon.html" with name="scan" %}
+                <span>Canvas</span>
+            </a>
+            <a class="product-sidebar-link{% if request.resolver_match.namespace == 'documents' %} is-active{% endif %}"
+               href="{% url 'documents:library' library_id=library.pk %}" title="Documents">
+                {% include "components/icon.html" with name="file-text" %}
+                <span>Documents</span>
+            </a>
+            <a class="product-sidebar-link{% if request.resolver_match.url_name == 'edit' %} is-active{% endif %}"
+               href="{% url 'libraries:edit' pk=library.pk %}" title="Project settings">
+                {% include "components/icon.html" with name="settings" %}
+                <span>Project settings</span>
+            </a>
+        </nav>
+    </section>
+    {% endif %}
+
+    <div class="product-sidebar-bottom">
+        <a class="product-sidebar-link" href="{% url 'account_email' %}" title="Account settings">
+            {% include "components/icon.html" with name="user-round-plus" %}
+            <span>Account settings</span>
+        </a>
+        <button class="theme-toggle product-sidebar-theme" type="button" data-theme-toggle
+                title="{% if user.theme_preference == 'dark' %}Switch to light theme{% else %}Switch to dark theme{% endif %}"
+                aria-label="{% if user.theme_preference == 'dark' %}Switch to light theme{% else %}Switch to dark theme{% endif %}"
+                aria-pressed="{% if user.theme_preference == 'light' %}true{% else %}false{% endif %}">
+            <span class="theme-toggle-icon" data-theme-icon data-theme="{{ user.theme_preference }}" aria-hidden="true">
+                {% include "components/icon.html" with name="sun" %}
+                {% include "components/icon.html" with name="moon" %}
+            </span>
+            <span data-theme-label>{% if user.theme_preference == 'dark' %}Light appearance{% else %}Dark appearance{% endif %}</span>
+        </button>
+        <span class="theme-status product-theme-status" data-theme-status role="status" aria-live="polite"></span>
+        <div class="product-sidebar-account">
+            <span class="product-sidebar-avatar" aria-hidden="true">{{ user.email|first|upper }}</span>
+            <span class="product-sidebar-user-name" title="{{ user.email }}">{{ user.display_name|default:user.email }}</span>
+            <form method="post" action="{% url 'account_logout' %}">
+                {% csrf_token %}
+                <button class="product-sidebar-logout" type="submit" title="Log out" aria-label="Log out">
+                    {% include "components/icon.html" with name="log-out" %}
+                </button>
+            </form>
+        </div>
+    </div>
+</aside>

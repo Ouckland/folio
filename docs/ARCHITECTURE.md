@@ -155,9 +155,12 @@ PDF.js handles actual PDF page rendering.
 PDF pages should not be rendered entirely inside Konva.
 
 ### Persistent Canvas State
-Document positions and connections should be stored in PostgreSQL.
+`Library` remains the ownership model and is presented as a project in the product interface. A `WorkspaceState` is created with every new library, so every project has a persistent canvas even before its first document is uploaded. Document positions and stacking order are stored in `CanvasItem`; camera position, zoom, and layout settings are stored in the one-to-one per-library `WorkspaceState`. Both are restored when the project is reopened. Canvas connections have a model foundation but are not yet exposed as an interactive feature.
 
-The canvas should restore its previous state when a library is reopened.
+### Authenticated Product Shell
+Authenticated project, document-management, PDF-reader, canvas, and account-settings pages use a shared Folio sidebar shell. The sidebar can collapse on desktop and becomes a mobile navigation drawer. The project overview retains its project-specific filters and previews while using the same visual language. Public marketing and sign-in pages, plus the embedded PDF reader, intentionally remain focused standalone layouts.
+
+Marketing and product pages share the DM Serif Display, Manrope, and DM Mono type tokens. Interface icons are rendered from a local inline SVG component using a consistent Lucide-style stroke treatment, avoiding a runtime icon dependency. Light and dark themes use shared black, white, and neutral-gray surfaces; the account preference is stored on `accounts.User`.
 
 ### AI Independence
 AI functionality should be implemented later through a provider-independent service layer.
@@ -219,3 +222,16 @@ PDF uploads are checked for a `.pdf` extension, PDF signature, size, encryption,
 - Replacement validates the new PDF before changing the saved document; failed validation preserves the existing file.
 - Synchronous PDF parsing is adequate for the current 25 MB limit. Revisit background processing if usage or latency warrants it.
 - The PDF reader uses PDF.js independently of Konva. Spatial-canvas functionality remains Phase 3.
+
+## Phase 3 Implementation Decisions
+
+- The authenticated library detail route renders the spatial workspace; document management remains available at its existing route.
+- Konva.js 9.3.18 is loaded from jsDelivr. PDF.js remains responsible for rendering document previews and the reader; PDF pages are not rendered inside Konva.
+- `WorkspaceState` stores camera coordinates and zoom per library. `CanvasItem` stores each owned document's position and stacking order.
+- Workspace JSON updates are authenticated, CSRF-protected, size-limited, validated, and scoped to the owning library.
+- Dark/light preference is stored on the authenticated user. Workspace theme colors are CSS tokens, and the embedded PDF reader receives theme updates via same-origin messages.
+- Projects are the product-facing name for `Library`; new project creation transactionally creates its `WorkspaceState`.
+- Authenticated product templates share a collapsible sidebar shell. The dashboard adds project search, starred filters, recent links, and previews from persisted canvas items.
+- Typography is shared through `design-tokens.css`; icons use local inline SVGs with Lucide-style strokes and add no package dependency.
+- Marketing, authentication, and product accents have been reduced to monochrome black, white, and grayscale values.
+- No new server environment variables or frontend framework are required. The browser needs access to jsDelivr for Konva and cdnjs for PDF.js.

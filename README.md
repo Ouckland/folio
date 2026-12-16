@@ -48,7 +48,7 @@ The intended workflow:
 | Frontend | Django Templates, HTML, CSS, JavaScript |
 | Database | PostgreSQL |
 | PDF Rendering | PDF.js |
-| Canvas | To be determined |
+| Canvas | Konva.js |
 | AI Integration | LLM APIs |
 | Background Tasks | Celery (when needed) |
 | Vector Search | pgvector (when needed) |
@@ -128,6 +128,14 @@ Live Google login cannot be validated until real OAuth credentials and redirect 
 Authenticated users can upload PDFs into their own libraries, manage document titles and files, and read PDFs with the built-in PDF.js reader. Uploads are limited to 25 MB by default; set `MAX_PDF_UPLOAD_SIZE_MB` to change the limit. The setting must be a positive integer.
 
 PDF files are private and are delivered through authenticated, ownership-checked routes. Do not configure a web server or CDN to expose the `media/` directory publicly. PDF.js 4.10.38 and its worker are loaded from cdnjs; serving the reader therefore requires browser access to that CDN.
+
+### Phase 3 — Spatial workspace
+
+Libraries are presented as projects. Each project is created with a persistent canvas and opens to a responsive workspace where PDF documents can be previewed, selected, arranged, and read in an overlay. Per-project document positions and camera state are persisted.
+
+Authenticated project, document, reader, workspace, and account-settings pages share a collapsible Folio navigation shell. Marketing, authentication-entry, and embedded-reader pages retain their focused layouts. The account-level dark/light preference is saved to the signed-in user's account and uses a monochrome black, white, and gray palette. Marketing and product pages share DM Serif Display, Manrope, and DM Mono typography tokens. Interface icons use local inline SVGs in a Lucide-style stroke system; no icon package is required.
+
+Konva.js 9.3.18 is loaded from jsDelivr; PDF.js continues to render PDFs separately from the canvas. No additional environment variables are required. The browser needs access to both CDNs.
 
 ### Tests
 

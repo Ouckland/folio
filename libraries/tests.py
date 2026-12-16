@@ -23,6 +23,26 @@ class LibraryOwnershipTests(TestCase):
         self.assertContains(response, 'Neuroscience')
         self.assertNotContains(response, 'Private')
 
+    def test_dashboard_and_product_pages_use_collapsible_navigation_shell(self):
+        self.client.force_login(self.owner)
+
+        dashboard = self.client.get(reverse('libraries:dashboard'))
+        workspace = self.client.get(
+            reverse('libraries:detail', kwargs={'pk': self.library.pk})
+        )
+        documents = self.client.get(
+            reverse('documents:library', kwargs={'library_id': self.library.pk})
+        )
+
+        self.assertEqual(dashboard.content.count(b'data-theme-toggle'), 1)
+        self.assertContains(dashboard, 'data-sidebar-toggle')
+        for response in (workspace, documents):
+            with self.subTest(path=response.request['PATH_INFO']):
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, 'data-product-shell')
+                self.assertContains(response, 'data-product-sidebar-collapse')
+                self.assertContains(response, 'css/product-shell.css', html=False)
+
     def test_library_create(self):
         self.client.force_login(self.owner)
         response = self.client.post(reverse('libraries:create'), {'name': 'Physics', 'description': 'Motion'})

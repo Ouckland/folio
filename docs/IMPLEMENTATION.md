@@ -1,10 +1,10 @@
 # Folio — Implementation Tracker
 
-## Current Phase: Phase 2 — Document Management and PDF Reading
+## Current Phase: Phase 3 — Spatial Library Canvas
 
-**Objective:** Securely manage private library PDFs and read them in the browser.
+**Objective:** Present owned libraries as canvas-first projects, persist each project's canvas state, and provide a coherent, responsive Folio product shell.
 
-Phase 1 is implemented. Phase 3 (the spatial canvas) remains out of scope until Phase 2 is complete.
+Phase 1 and Phase 2 are implemented. Phase 3 is in progress; interactive document connections and final signed-in browser verification remain outstanding.
 
 ---
 
@@ -137,7 +137,7 @@ Status: Pending
 6. Update this document as tasks are completed.
 7. Update `ARCHITECTURE.md` when architectural decisions change.
 
-**Next milestone:** Complete and verify the document-management and PDF-reading workflows.
+**Next milestone:** Finish Phase 3 browser verification, then update the status based on the verified experience.
 
 ## Phase 1 Progress
 
@@ -230,3 +230,44 @@ Status: Pending
 - Local media storage remains under `MEDIA_ROOT`; deployers must not expose that directory as a public static/media URL.
 - Deleting a library also removes the stored PDFs for its cascaded documents.
 - No Konva canvas or spatial-workspace interactions were added.
+
+## Phase 3 — Spatial Library Canvas
+
+### Workspace and persistence
+- [x] Route owned library details into a responsive Konva.js workspace.
+- [x] Represent each library PDF as a selectable, draggable canvas object with a PDF.js first-page preview.
+- [x] Support multi-selection, group dragging, keyboard shortcuts, panning, zooming, fit-to-view, and reset.
+- [x] Persist document positions, stacking order, and camera position/zoom per library.
+- [x] Validate workspace updates, cap request size, and enforce authentication and library ownership.
+
+### Theme and reader integration
+- [x] Add an account-level dark/light theme preference with server-side validation and CSRF protection.
+- [x] Add an embedded reader overlay that uses the existing PDF.js route and can return to the canvas.
+- [x] Keep Konva responsible for document objects only; PDF.js continues to render the PDF pages.
+- [ ] Verify desktop/mobile interaction, theme propagation, persistence after browser reload, and reader overlay behavior.
+
+### Outstanding Phase 3 scope
+- [ ] Add interactive document-to-document connections (the existing model is only a foundation).
+- [ ] Complete browser verification and resolve any issues found.
+
+### Phase 3 environment and dependencies
+- No new environment variables are required.
+- Konva.js 9.3.18 is loaded from jsDelivr; PDF.js 4.10.38 is loaded from cdnjs. The browser needs network access to both CDNs.
+
+### Phase 3 project workspace and visual system
+- [x] Present `Library` as the product-facing Project model; retain existing ownership and avoid a duplicate project model.
+- [x] Create `WorkspaceState` transactionally when a project is created, including for empty canvases.
+- [x] Build a responsive project overview with search, starred filters, recent projects, canvas-content previews, document counts, and activity dates.
+- [x] Reuse persisted document canvas positions to render project previews.
+- [x] Add a shared, collapsible sidebar shell to authenticated project, document, reader, workspace, and account-settings pages.
+- [x] Keep the richer project-dashboard navigation and filters while ensuring the theme toggle has one active control.
+- [x] Unify fonts with DM Serif Display, Manrope, and DM Mono tokens; use local inline Lucide-style SVG icons without a new dependency.
+- [x] Replace warm/colored accents with a monochrome black, white, and gray palette across marketing, authentication, library, workspace, and document styles.
+- [x] Apply the shared sidebar as a desktop-collapsible rail and mobile navigation drawer; preserve standalone public and embedded-reader layouts.
+- [x] Add focused tests for shell rendering, theme endpoints, project ownership, workspace state, and allauth account pages.
+- [ ] Complete signed-in browser checks of sidebar collapse/drawer, theme save/restore, project creation, and workspace reader integration at desktop and mobile sizes.
+
+### Remaining Phase 3 work
+- [ ] Add interactive document-to-document connections.
+- [ ] Run the final full-suite and migration checks after the UI changes.
+- [ ] Complete signed-in browser verification; public marketing layout and mobile navigation have been checked, but the authenticated shell still needs direct browser interaction checks.

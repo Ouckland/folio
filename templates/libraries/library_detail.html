@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ library.name }} — Folio{% endblock %}
+{% block shell_label %}Canvas{% endblock %}
 {% block content %}
 <section class="page-shell">
     <a class="back-link" href="{% url 'libraries:dashboard' %}">← Libraries</a>

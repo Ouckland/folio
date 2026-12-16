@@ -150,11 +150,18 @@ def delete_document_view(request, library_id, document_id):
 def document_reader(request, library_id, document_id):
     library = _owned_library(request, library_id)
     document = _owned_document(library, document_id)
-    return render(
+    response = render(
         request,
         'documents/reader.html',
-        {'library': library, 'document': document},
+        {
+            'library': library,
+            'document': document,
+            'embedded': request.GET.get('embed') == '1',
+        },
     )
+    if request.GET.get('embed') == '1' and request.GET.get('workspace') == '1':
+        response['X-Frame-Options'] = 'SAMEORIGIN'
+    return response
 
 
 def _pdf_response(document, as_attachment):

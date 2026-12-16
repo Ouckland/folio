@@ -9,9 +9,18 @@ from .managers import UserManager
 
 
 class User(AbstractBaseUser, PermissionsMixin):
+    class ThemePreference(models.TextChoices):
+        DARK = 'dark', 'Dark'
+        LIGHT = 'light', 'Light'
+
     email = models.EmailField('email address', unique=True)
     display_name = models.CharField(max_length=150, blank=True)
     avatar_url = models.URLField(blank=True)
+    theme_preference = models.CharField(
+        max_length=5,
+        choices=ThemePreference.choices,
+        default=ThemePreference.DARK,
+    )
     is_staff = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(default=timezone.now)

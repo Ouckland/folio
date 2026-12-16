@@ -2,14 +2,22 @@
 {% load static %}
 
 {% block title %}{{ document.title }} · Folio Reader{% endblock %}
+{% block shell_label %}Reader{% endblock %}
 
 {% block content %}
 <section class="pdf-reader" data-pdf-reader
          data-pdf-url="{% url 'documents:file' library_id=library.pk document_id=document.pk %}"
-         data-pdf-name="{{ document.title }}">
+         data-pdf-name="{{ document.title }}"
+         data-embedded-reader="{{ embedded|yesno:'true,false' }}">
     <header class="reader-header">
         <div class="reader-document-title">
-            <a class="reader-back-link" href="{% url 'documents:library' library_id=library.pk %}" aria-label="Back to documents">← Documents</a>
+            {% if embedded %}
+                <button class="reader-back-link reader-close-link" type="button" data-close-reader>
+                    {% include "components/icon.html" with name="chevron-left" size=15 %} Return to canvas
+                </button>
+            {% else %}
+                <a class="reader-back-link" href="{% url 'documents:library' library_id=library.pk %}" aria-label="Back to documents">← Documents</a>
+            {% endif %}
             <h1>{{ document.title }}</h1>
             <span>{{ document.page_count }} page{{ document.page_count|pluralize }}</span>
         </div>
@@ -18,25 +26,29 @@
 
     <div class="reader-toolbar" role="toolbar" aria-label="PDF controls">
         <div class="reader-page-controls">
-            <button type="button" class="reader-control" data-previous-page disabled aria-label="Previous page">‹</button>
+            <button type="button" class="reader-control" data-previous-page disabled aria-label="Previous page" title="Previous page">{% include "components/icon.html" with name="chevron-left" %}</button>
             <label for="reader-page-number">Page</label>
             <input id="reader-page-number" type="number" min="1" value="1" data-page-number aria-label="Current page">
             <span>of <span data-page-count>{{ document.page_count|default:"—" }}</span></span>
-            <button type="button" class="reader-control" data-next-page disabled aria-label="Next page">›</button>
+            <button type="button" class="reader-control" data-next-page disabled aria-label="Next page" title="Next page">{% include "components/icon.html" with name="chevron-right" %}</button>
         </div>
         <div class="reader-zoom-controls">
-            <button type="button" class="reader-control" data-zoom-out aria-label="Zoom out">−</button>
+            <button type="button" class="reader-control" data-zoom-out aria-label="Zoom out" title="Zoom out">{% include "components/icon.html" with name="zoom-out" %}</button>
             <span data-zoom-level>100%</span>
-            <button type="button" class="reader-control" data-zoom-in aria-label="Zoom in">+</button>
-            <button type="button" class="reader-control fit-width-control" data-fit-width>Fit width</button>
+            <button type="button" class="reader-control" data-zoom-in aria-label="Zoom in" title="Zoom in">{% include "components/icon.html" with name="zoom-in" %}</button>
+            <button type="button" class="reader-control fit-width-control" data-fit-width title="Fit page to width">
+                {% include "components/icon.html" with name="scan" size=15 %} Fit width
+            </button>
         </div>
         <form class="reader-search" data-search-form role="search">
             <label class="visually-hidden" for="reader-search-input">Search this PDF</label>
             <input id="reader-search-input" type="search" placeholder="Search in document" data-search-input>
-            <button class="reader-control" type="submit">Find</button>
+            <button class="reader-control" type="submit" title="Search in document">
+                {% include "components/icon.html" with name="search" size=15 %} Find
+            </button>
             <span data-search-count aria-live="polite"></span>
-            <button type="button" class="reader-control" data-search-previous disabled aria-label="Previous search result">↑</button>
-            <button type="button" class="reader-control" data-search-next disabled aria-label="Next search result">↓</button>
+            <button type="button" class="reader-control" data-search-previous disabled aria-label="Previous search result" title="Previous search result">{% include "components/icon.html" with name="chevron-left" %}</button>
+            <button type="button" class="reader-control" data-search-next disabled aria-label="Next search result" title="Next search result">{% include "components/icon.html" with name="chevron-right" %}</button>
         </form>
     </div>
 

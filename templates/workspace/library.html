@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ library.name }} · Folio Workspace{% endblock %}
+{% block shell_label %}Canvas{% endblock %}
+{% block shell_content_class %}is-workspace-content{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/workspace.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="workspace-app"
+         data-workspace
+         data-state-url="{% url 'workspace:state' pk=library.pk %}"
+         data-library-id="{{ library.pk }}"
+         aria-label="Spatial workspace for {{ library.name }}">
+    <header class="workspace-toolbar">
+        <div class="workspace-identity">
+            <a class="workspace-mark" href="{% url 'libraries:dashboard' %}" aria-label="Folio libraries">f.</a>
+            <span class="workspace-divider" aria-hidden="true"></span>
+            <div class="workspace-current-library">
+                <span class="workspace-overline">LIBRARY / {{ library.pk|stringformat:"03d" }}</span>
+                <h1>{{ library.name }}</h1>
+            </div>
+        </div>
+        <button class="workspace-menu-toggle" type="button" data-workspace-menu-toggle
+                aria-expanded="false" aria-controls="workspace-navigation" aria-label="Open workspace menu">
+            {% include "components/icon.html" with name="menu" %}
+        </button>
+        <nav class="workspace-navigation" id="workspace-navigation" data-workspace-navigation aria-label="Workspace navigation">
+            <a href="{% url 'libraries:dashboard' %}" title="All projects">
+                {% include "components/icon.html" with name="folder" %}<span>All projects</span>
+            </a>
+            <a href="{% url 'documents:library' library_id=library.pk %}" title="Manage PDFs">
+                {% include "components/icon.html" with name="file-text" %}<span>Manage PDFs</span><span class="workspace-nav-count">{{ document_count }}</span>
+            </a>
+            <a href="{% url 'libraries:edit' pk=library.pk %}" title="Project settings">
+                {% include "components/icon.html" with name="settings" %}<span>Project settings</span>
+            </a>
+            <form method="post" action="{% url 'libraries:delete' pk=library.pk %}"
+                  onsubmit="return confirm('Delete this library and its documents?');">
+                {% csrf_token %}
+                <button type="submit" title="Delete project">
+                    {% include "components/icon.html" with name="trash" %}<span>Delete project</span>
+                </button>
+            </form>
+        </nav>
+    </header>
+
+    <div class="workspace-main">
+        <section class="spatial-canvas" data-canvas-container aria-label="Document canvas">
+            <div class="canvas-atmosphere" aria-hidden="true"></div>
+            <div class="canvas-grid" aria-hidden="true"></div>
+            <div class="konva-host" data-konva-stage tabindex="0"
+                 role="application" aria-label="Spatial document canvas. Drag empty space to pan and use the mouse wheel to zoom."></div>
+
+            <div class="canvas-coordinate" aria-hidden="true">
+                <span>FOLIO / SPATIAL STUDY</span>
+                <span>{{ document_count|stringformat:"03d" }} MATERIAL{{ document_count|pluralize:"S" }}</span>
+            </div>
+
+            <div class="canvas-action-rail" aria-label="Canvas actions">
+                <a class="canvas-add-document" href="{% url 'documents:library' library_id=library.pk %}"
+                   aria-label="Add or manage documents" title="Add PDF">
+                    {% include "components/icon.html" with name="upload" %}
+                    <span>Add PDF</span>
+                </a>
+                <span class="canvas-rail-divider" aria-hidden="true"></span>
+                <button type="button" data-zoom-out aria-label="Zoom out" title="Zoom out">{% include "components/icon.html" with name="zoom-out" %}</button>
+                <span class="canvas-zoom-label" data-zoom-label>100%</span>
+                <button type="button" data-zoom-in aria-label="Zoom in" title="Zoom in">{% include "components/icon.html" with name="zoom-in" %}</button>
+                <button type="button" data-fit-overview aria-label="Fit all documents in view" title="Fit all documents">{% include "components/icon.html" with name="scan" %}<span>Fit</span></button>
+                <button type="button" data-reset-camera aria-label="Reset camera position" title="Reset camera">
+                    {% include "components/icon.html" with name="rotate-ccw" %}<span>Reset</span>
+                </button>
+            </div>
+
+            <div class="selection-rail" data-selection-rail hidden aria-live="polite">
+                <span><b data-selection-count>0</b> selected</span>
+                <button type="button" data-clear-selection title="Clear selection">Clear</button>
+                <button type="button" data-delete-selection title="Delete selected documents">
+                    {% include "components/icon.html" with name="trash" size=15 %} Delete selected
+                </button>
+            </div>
+
+            <div class="canvas-empty-state" data-canvas-empty {% if canvas_items %}hidden{% endif %}>
+                <span class="empty-coordinate">CANVAS / 001</span>
+                <h2>Begin with a document.</h2>
+                <p>Upload a PDF and place your first idea in this space.</p>
+                <a class="canvas-add-document" href="{% url 'documents:library' library_id=library.pk %}">
+                    {% include "components/icon.html" with name="upload" %} Add your first PDF
+                </a>
+            </div>
+
+            <aside class="document-inspector" data-document-inspector hidden aria-label="Selected document details">
+                <button class="inspector-close" type="button" data-inspector-close aria-label="Close document details" title="Close details">
+                    {% include "components/icon.html" with name="close" %}
+                </button>
+                <p class="inspector-kicker">DOCUMENT / <span data-inspector-index>001</span></p>
+                <h2 data-inspector-title></h2>
+                <p class="inspector-filename" data-inspector-filename></p>
+                <div class="inspector-metadata">
+                    <span><b data-inspector-pages>—</b> pages</span>
+                    <span data-inspector-size></span>
+                    <span data-inspector-date></span>
+                </div>
+                <div class="inspector-actions">
+                    <button class="inspector-primary" type="button" data-open-reader>
+                        {% include "components/icon.html" with name="book-open" %}<span>Open reader</span>
+                        {% include "components/icon.html" with name="arrow-up-right" %}
+                    </button>
+                    <a data-manage-document href="#">{% include "components/icon.html" with name="settings" size=15 %} Manage document</a>
+                    <button class="inspector-delete" type="button" data-delete-document>
+                        {% include "components/icon.html" with name="trash" size=15 %} Delete document
+                    </button>
+                </div>
+            </aside>
+
+            <p class="workspace-save-status" data-workspace-save-status role="status" aria-live="polite">Arrangement saved</p>
+            <button class="workspace-save-retry" type="button" data-retry-save title="Retry saving arrangement" hidden>
+                {% include "components/icon.html" with name="rotate-ccw" size=15 %} Retry saving
+            </button>
+        </section>
+
+        <aside class="workspace-reader-overlay" data-reader-overlay hidden aria-label="PDF reader">
+            <div class="reader-overlay-toolbar">
+                <span><i aria-hidden="true"></i> READING / <b data-overlay-document-title>DOCUMENT</b></span>
+                <button type="button" data-close-reader aria-label="Close reader and return to canvas">
+                    {% include "components/icon.html" with name="chevron-left" size=15 %} Return to canvas
+                    {% include "components/icon.html" with name="close" size=16 %}
+                </button>
+            </div>
+            <iframe title="Folio PDF reader" data-reader-frame></iframe>
+        </aside>
+    </div>
+
+    {{ canvas_items|json_script:"workspace-items-data" }}
+    {{ workspace_state.camera_x|json_script:"workspace-camera-x" }}
+    {{ workspace_state.camera_y|json_script:"workspace-camera-y" }}
+    {{ workspace_state.zoom|json_script:"workspace-camera-zoom" }}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{% static 'workspace/js/workspace.js' %}"></script>
+{% endblock %}

@@ -1,12 +1,12 @@
 :root {
-    --auth-night: #0b0d12;
-    --auth-panel: rgba(18, 21, 29, .9);
-    --auth-panel-raised: #171b25;
-    --auth-ink: #f3f1ec;
-    --auth-muted: #a4a8b5;
-    --auth-line: rgba(206, 211, 230, .16);
-    --auth-accent: #8798ff;
-    --auth-danger: #ff9a91;
+    --auth-night: #090909;
+    --auth-panel: rgba(20, 20, 20, .92);
+    --auth-panel-raised: #1b1b1b;
+    --auth-ink: #f4f4f4;
+    --auth-muted: #aaa;
+    --auth-line: rgba(255, 255, 255, .16);
+    --auth-accent: #e8e8e8;
+    --auth-danger: #d0d0d0;
 }
 
 .folio-auth-body {
@@ -18,11 +18,40 @@
     overflow-x: hidden;
     overflow-y: auto;
     background:
-        radial-gradient(ellipse at 50% 42%, rgba(52, 59, 104, .28), transparent 42%),
-        linear-gradient(145deg, #0b0d12 8%, #10131c 58%, #0c1015);
+        radial-gradient(ellipse at 50% 42%, rgba(180, 180, 180, .1), transparent 42%),
+        linear-gradient(145deg, #090909 8%, #111 58%, #0b0b0b);
     color: var(--auth-ink);
-    font-family: var(--sans, "Manrope", "Segoe UI", sans-serif);
+    font-family: var(--font-body);
     -webkit-font-smoothing: antialiased;
+}
+.folio-auth-body[data-theme="light"] {
+    --auth-night: #f7f7f7;
+    --auth-panel: rgba(255, 255, 255, .96);
+    --auth-panel-raised: #f0f0f0;
+    --auth-ink: #111;
+    --auth-muted: #686868;
+    --auth-line: rgba(0, 0, 0, .16);
+    --auth-accent: #111;
+    --auth-danger: #333;
+    background: radial-gradient(ellipse at 50% 42%, rgba(0, 0, 0, .06), transparent 42%), #f7f7f7;
+    color: var(--auth-ink);
+}
+.folio-auth-body[data-theme="light"] .folio-auth-ambient {
+    background-image:
+        linear-gradient(rgba(0, 0, 0, .035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 0, 0, .035) 1px, transparent 1px);
+}
+.folio-auth-body[data-theme="light"] .folio-auth-card form label { color: #333; }
+.folio-auth-body[data-theme="light"] .folio-auth-card form input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),
+.folio-auth-body[data-theme="light"] .folio-auth-card form select,
+.folio-auth-body[data-theme="light"] .folio-auth-card form textarea {
+    background: #fff;
+    color: #111;
+}
+.folio-auth-body[data-theme="light"] .folio-auth-card form button,
+.folio-auth-body[data-theme="light"] .folio-auth-card form input[type="submit"],
+.folio-auth-body[data-theme="light"] .folio-auth-card form [type="submit"] {
+    color: #fff;
 }
 .folio-auth-html, .folio-auth-html body {
     width: 100%;
@@ -38,15 +67,15 @@
     overflow: hidden;
     pointer-events: none;
     background-image:
-        linear-gradient(rgba(226, 230, 255, .025) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(226, 230, 255, .025) 1px, transparent 1px);
+        linear-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, .035) 1px, transparent 1px);
     background-size: 64px 64px;
     mask-image: radial-gradient(ellipse at center, #000 10%, transparent 85%);
 }
 .folio-auth-orb {
     position: absolute;
     display: block;
-    border: 1px solid rgba(135, 152, 255, .12);
+    border: 1px solid rgba(255, 255, 255, .12);
     border-radius: 50%;
     filter: blur(.2px);
 }
@@ -60,7 +89,7 @@
     justify-content: space-between;
 }
 .folio-auth-header { min-height: 82px; padding: 0 clamp(22px, 6vw, 88px); border-bottom: 1px solid var(--auth-line); }
-.folio-auth-wordmark { color: var(--auth-ink); font: 40px/.9 var(--serif, "DM Serif Display", Georgia, serif); letter-spacing: -.06em; }
+.folio-auth-wordmark { color: var(--auth-ink); font: 40px/.9 var(--font-display); letter-spacing: -.06em; }
 .folio-auth-wordmark:hover { color: var(--auth-accent); }
 .folio-auth-nav-link { color: var(--auth-muted); font-size: 12px; font-weight: 600; transition: color .2s ease; }
 .folio-auth-nav-link:hover { color: var(--auth-ink); }
@@ -70,28 +99,28 @@
     padding: clamp(26px, 5vw, 46px);
     border: 1px solid var(--auth-line);
     background: var(--auth-panel);
-    box-shadow: 0 32px 100px rgba(0, 0, 0, .38), inset 0 1px rgba(255,255,255,.025);
+    box-shadow: 0 32px 100px rgba(0, 0, 0, .45), inset 0 1px rgba(255,255,255,.035);
     backdrop-filter: blur(20px);
 }
 .folio-auth-card-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 28px; }
 .folio-auth-kicker, .folio-auth-index, .folio-auth-eyebrow, .folio-auth-footer {
-    font-family: var(--mono, "DM Mono", Consolas, monospace);
+    font-family: var(--font-label);
     text-transform: uppercase;
     letter-spacing: .12em;
 }
 .folio-auth-kicker, .folio-auth-eyebrow { color: var(--auth-accent); font-size: 10px; }
-.folio-auth-index { color: #777d8e; font-size: 9px; }
+.folio-auth-index { color: #888; font-size: 9px; }
 .folio-auth-card h1 {
     margin: 0 0 14px;
     color: var(--auth-ink);
-    font: 400 clamp(34px, 6vw, 48px)/1.02 var(--serif, "DM Serif Display", Georgia, serif);
+    font: 400 clamp(34px, 6vw, 48px)/1.02 var(--font-display);
     letter-spacing: -.04em;
 }
 .folio-auth-card p { color: var(--auth-muted); font-size: 13px; line-height: 1.7; }
 .folio-auth-card a:not(.folio-auth-wordmark) { text-decoration: none; }
 .folio-auth-card form { display: grid; gap: 14px; margin-top: 24px; }
 .folio-auth-card form > div { min-width: 0; }
-.folio-auth-card form label { display: block; margin-bottom: 7px; color: #d7d9e1; font-size: 11px; font-weight: 700; }
+.folio-auth-card form label { display: block; margin-bottom: 7px; color: #ddd; font-size: 11px; font-weight: 700; }
 .folio-auth-card form input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),
 .folio-auth-card form select,
 .folio-auth-card form textarea {
@@ -100,16 +129,16 @@
     padding: 0 13px;
     border: 1px solid var(--auth-line);
     border-radius: 2px;
-    background: rgba(7, 9, 14, .72);
+    background: rgba(0, 0, 0, .48);
     color: var(--auth-ink);
-    font: 13px var(--sans, "Manrope", "Segoe UI", sans-serif);
+    font: 13px var(--font-body);
 }
 .folio-auth-card form textarea { min-height: 100px; padding: 12px; }
-.folio-auth-card form input::placeholder { color: #777d8e; }
+.folio-auth-card form input::placeholder { color: #888; }
 .folio-auth-card form input:focus, .folio-auth-card form select:focus, .folio-auth-card form textarea:focus {
     outline: none;
     border-color: var(--auth-accent);
-    box-shadow: 0 0 0 3px rgba(135, 152, 255, .13);
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, .13);
 }
 .folio-auth-card form input[type="checkbox"], .folio-auth-card form input[type="radio"] { accent-color: var(--auth-accent); }
 .folio-auth-card form button,
@@ -120,8 +149,8 @@
     border: 1px solid var(--auth-accent);
     border-radius: 2px;
     background: var(--auth-accent);
-    color: #10131d;
-    font: 700 12px var(--sans, "Manrope", "Segoe UI", sans-serif);
+    color: #111;
+    font: 700 12px var(--font-body);
     cursor: pointer;
     transition: transform .2s ease, box-shadow .2s ease, background .2s ease;
 }
@@ -129,17 +158,17 @@
 .folio-auth-card form input[type="submit"]:hover,
 .folio-auth-card form [type="submit"]:hover {
     transform: translateY(-2px);
-    background: #a1adff;
-    box-shadow: 0 12px 30px rgba(91, 110, 233, .25);
+    background: #fff;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, .25);
 }
 .folio-auth-card form ul, .folio-auth-card .errorlist { margin: 0; padding-left: 18px; color: var(--auth-danger); font-size: 12px; line-height: 1.7; }
 .folio-auth-card form .helptext, .folio-auth-card form small { color: var(--auth-muted); font-size: 11px; line-height: 1.6; }
 .folio-auth-messages, .folio-auth-card .alert, .folio-auth-card .message {
     margin: 0 0 18px;
     padding: 12px 14px;
-    border: 1px solid rgba(135, 152, 255, .24);
-    background: rgba(135, 152, 255, .07);
-    color: #dce1ff;
+    border: 1px solid rgba(255, 255, 255, .2);
+    background: rgba(255, 255, 255, .06);
+    color: #eee;
     font-size: 12px;
     line-height: 1.6;
 }
@@ -156,10 +185,10 @@
     min-height: 54px;
     padding: 10px clamp(22px, 6vw, 88px);
     border-top: 1px solid var(--auth-line);
-    color: #777d8e;
+    color: #888;
     font-size: 8px;
 }
-.folio-auth-footer span:last-child { font-family: var(--sans, "Manrope", "Segoe UI", sans-serif); letter-spacing: 0; text-transform: none; }
+.folio-auth-footer span:last-child { font-family: var(--font-body); letter-spacing: 0; text-transform: none; }
 .folio-auth-social { text-align: left; }
 .folio-auth-social .folio-auth-provider-mark {
     display: grid;
@@ -170,8 +199,8 @@
     border: 1px solid var(--auth-line);
     border-radius: 50%;
     background: rgba(255,255,255,.04);
-    color: #f2a28f;
-    font: 700 17px var(--sans, "Manrope", "Segoe UI", sans-serif);
+    color: #e5e5e5;
+    font: 700 17px var(--font-body);
 }
 .folio-auth-social .folio-auth-eyebrow { margin: 0 0 10px; }
 .folio-auth-social > p:not(.folio-auth-eyebrow) { margin: 0; }
@@ -187,7 +216,7 @@
     font-size: 11px;
     line-height: 1.6;
 }
-.folio-auth-security-dot { flex: 0 0 7px; width: 7px; height: 7px; margin-top: 5px; border-radius: 50%; background: #78c8a4; box-shadow: 0 0 12px rgba(120,200,164,.65); }
+.folio-auth-security-dot { flex: 0 0 7px; width: 7px; height: 7px; margin-top: 5px; border-radius: 50%; background: #ccc; box-shadow: 0 0 12px rgba(220,220,220,.45); }
 .folio-auth-social form { margin-top: 22px; }
 .folio-auth-social form button { width: 100%; }
 .folio-auth-social .folio-auth-cancel { margin-top: 17px; }
@@ -206,45 +235,45 @@
 
 /* The combined Folio login/signup view shares the same dark account surface. */
 .signin-page {
-    --paper: #0b0d12;
-    --ink: #f3f1ec;
-    --muted: #a4a8b5;
-    --line: rgba(206, 211, 230, .16);
-    --surface: rgba(18, 21, 29, .94);
-    --accent: #8798ff;
+    --paper: #090909;
+    --ink: #f4f4f4;
+    --muted: #aaa;
+    --line: rgba(255, 255, 255, .16);
+    --surface: rgba(20, 20, 20, .95);
+    --accent: #e8e8e8;
 }
 .signin-page .marketing-world {
     background-color: var(--paper);
-    background-image: linear-gradient(rgba(226,230,255,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(226,230,255,.025) 1px, transparent 1px);
+    background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
 }
-.signin-page .marketing-nav { border-color: var(--line); background: rgba(11,13,18,.88); color: var(--ink); backdrop-filter: blur(18px); }
-.signin-page .nav-cta { background: var(--accent); color: #10131d; }
-.signin-page .mobile-menu { border-color: var(--line); background: #12151d; color: var(--ink); }
+.signin-page .marketing-nav { border-color: var(--line); background: rgba(9,9,9,.9); color: var(--ink); backdrop-filter: blur(18px); }
+.signin-page .nav-cta { background: var(--accent); color: #111; }
+.signin-page .mobile-menu { border-color: var(--line); background: #171717; color: var(--ink); }
 .signin-page .canvas-viewport { background: var(--paper); }
-.signin-page .signin-composition { background-color: rgba(11,13,18,.58); background-image: linear-gradient(rgba(226,230,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(226,230,255,.035) 1px, transparent 1px); }
+.signin-page .signin-composition { background-color: rgba(9,9,9,.62); background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px); }
 .signin-page .signin-card { border-color: var(--line); background: var(--surface); color: var(--ink); box-shadow: 0 30px 90px rgba(0,0,0,.4); backdrop-filter: blur(18px); }
 .signin-page .section-label { color: var(--accent); }
-.signin-page .auth-tabs { border-color: var(--line); background: rgba(7,9,14,.62); }
+.signin-page .auth-tabs { border-color: var(--line); background: rgba(0,0,0,.5); }
 .signin-page .auth-tabs [role="tab"] { color: var(--muted); }
-.signin-page .auth-tabs [role="tab"][aria-selected="true"] { background: #202432; color: var(--ink); box-shadow: inset 0 0 0 1px rgba(206,211,230,.1); }
+.signin-page .auth-tabs [role="tab"][aria-selected="true"] { background: #292929; color: var(--ink); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
 .signin-page .auth-panel h1 { color: var(--ink); }
 .signin-page .auth-panel > p { color: var(--muted); }
-.signin-page .auth-field label { color: #d7d9e1; }
-.signin-page .auth-field input:not([type="checkbox"]) { border-color: var(--line); background: rgba(7,9,14,.72); color: var(--ink); color-scheme: dark; }
-.signin-page .auth-field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(135,152,255,.13); }
+.signin-page .auth-field label { color: #ddd; }
+.signin-page .auth-field input:not([type="checkbox"]) { border-color: var(--line); background: rgba(0,0,0,.48); color: var(--ink); color-scheme: dark; }
+.signin-page .auth-field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255,255,255,.13); }
 .signin-page .auth-error, .signin-page .errorlist { color: var(--auth-danger); }
 .signin-page .auth-provider { color: var(--muted); }
-.signin-page .google-button { border-color: var(--line); background: #202432; color: var(--ink); }
-.signin-page .google-button:hover { background: var(--accent); color: #10131d; }
-.signin-page .google-button span { background: #f2a28f; color: #17131a; }
-.signin-page .auth-submit { background: var(--accent); color: #10131d; }
-.signin-page .auth-submit:hover { background: #a1adff; }
+.signin-page .google-button { border-color: var(--line); background: #292929; color: var(--ink); }
+.signin-page .google-button:hover { background: var(--accent); color: #111; }
+.signin-page .google-button span { background: #e5e5e5; color: #111; }
+.signin-page .auth-submit { background: var(--accent); color: #111; }
+.signin-page .auth-submit:hover { background: #fff; }
 .signin-page .auth-reset-link { display: inline-block; margin-top: 16px; color: var(--auth-muted); font-size: 11px; }
 .signin-page .auth-reset-link:hover { color: var(--auth-ink); }
 .signin-page .signin-back { color: var(--muted); }
 .signin-page .marketing-footer { color: var(--ink); }
 .signin-page .marketing-footer > div p, .signin-page .marketing-footer nav, .signin-page .copyright { color: var(--muted); }
-.signin-page .canvas-controls { border-color: var(--line); background: rgba(18,21,29,.94); color: var(--ink); }
+.signin-page .canvas-controls { border-color: var(--line); background: rgba(20,20,20,.96); color: var(--ink); }
 .signin-page .canvas-controls button { border-color: var(--line); color: var(--ink); }
 .signin-page .canvas-hint { color: var(--muted); }
 

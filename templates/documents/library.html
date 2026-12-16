@@ -2,11 +2,12 @@
 {% load static %}
 
 {% block title %}Documents · {{ library.name }} · Folio{% endblock %}
+{% block shell_label %}Documents{% endblock %}
 
 {% block content %}
 <section class="page-shell documents-page">
     <nav class="breadcrumbs" aria-label="Breadcrumb">
-        <a href="{% url 'libraries:dashboard' %}">Libraries</a>
+        <a href="{% url 'libraries:dashboard' %}">{% include "components/icon.html" with name="folder" size=15 %} Projects</a>
         <span aria-hidden="true">/</span>
         <a href="{% url 'libraries:detail' library.pk %}">{{ library.name }}</a>
         <span aria-hidden="true">/</span>
@@ -45,7 +46,9 @@
                 <span class="field-hint">Leave blank to use the PDF filename.</span>
             </div>
             <div class="upload-actions">
-                <button class="primary-button" type="submit">Upload PDF</button>
+                <button class="primary-button" type="submit">
+                    {% include "components/icon.html" with name="upload" %} Upload PDF
+                </button>
                 <progress class="upload-progress" max="100" value="0" data-upload-progress hidden aria-label="Upload progress"></progress>
                 <span class="upload-status" data-upload-status role="status" aria-live="polite"></span>
             </div>
@@ -63,7 +66,7 @@
             <div class="document-list">
                 {% for document in documents %}
                     <article class="document-card">
-                        <div class="document-icon" aria-hidden="true">PDF</div>
+                        <div class="document-icon" aria-hidden="true">{% include "components/icon.html" with name="file-text" size=22 %}<span>PDF</span></div>
                         <div class="document-summary">
                             <h3><a href="{% url 'documents:reader' library_id=library.pk document_id=document.pk %}">{{ document.title }}</a></h3>
                             <p class="document-meta">
@@ -75,14 +78,14 @@
                             <span class="processing-status status-{{ document.processing_status }}">{{ document.get_processing_status_display }}</span>
                         </div>
                         <div class="document-actions">
-                            <a class="quiet-button" href="{% url 'documents:reader' library_id=library.pk document_id=document.pk %}">Read</a>
-                            <a class="quiet-button" href="{% url 'documents:download' library_id=library.pk document_id=document.pk %}">Download</a>
-                            <a class="quiet-button" href="{% url 'documents:rename' library_id=library.pk document_id=document.pk %}">Rename</a>
-                            <a class="quiet-button" href="{% url 'documents:replace' library_id=library.pk document_id=document.pk %}">Replace</a>
+                            <a class="quiet-button" href="{% url 'documents:reader' library_id=library.pk document_id=document.pk %}">{% include "components/icon.html" with name="book-open" size=15 %} Read</a>
+                            <a class="quiet-button" href="{% url 'documents:download' library_id=library.pk document_id=document.pk %}">{% include "components/icon.html" with name="upload" size=15 %} Download</a>
+                            <a class="quiet-button" href="{% url 'documents:rename' library_id=library.pk document_id=document.pk %}">{% include "components/icon.html" with name="settings" size=15 %} Rename</a>
+                            <a class="quiet-button" href="{% url 'documents:replace' library_id=library.pk document_id=document.pk %}">{% include "components/icon.html" with name="file-text" size=15 %} Replace</a>
                             <form method="post" action="{% url 'documents:delete' library_id=library.pk document_id=document.pk %}"
                                   onsubmit="return confirm('Delete this document permanently?');">
                                 {% csrf_token %}
-                                <button class="quiet-button danger-button" type="submit">Delete</button>
+                                <button class="quiet-button danger-button" type="submit">{% include "components/icon.html" with name="trash" size=15 %} Delete</button>
                             </form>
                         </div>
                     </article>
@@ -90,7 +93,7 @@
             </div>
         {% else %}
             <div class="documents-empty-state">
-                <span class="empty-state-mark" aria-hidden="true">+</span>
+                <span class="empty-state-mark" aria-hidden="true">{% include "components/icon.html" with name="upload" %}</span>
                 <h3>Your library is ready for its first PDF</h3>
                 <p>Upload a document above to start building your reading collection.</p>
             </div>

@@ -185,17 +185,27 @@ class DocumentManagementTests(TestCase):
         document = self.create_document()
         route_kwargs = {'library_id': self.library.pk, 'document_id': document.pk}
         reader_response = self.client.get(reverse('documents:reader', kwargs=route_kwargs))
+        embedded_response = self.client.get(
+            reverse('documents:reader', kwargs=route_kwargs),
+            {'embed': '1', 'workspace': '1'},
+        )
         inline_response = self.client.get(reverse('documents:file', kwargs=route_kwargs))
         download_response = self.client.get(reverse('documents:download', kwargs=route_kwargs))
 
         try:
             self.assertContains(reader_response, 'data-pdf-reader')
             self.assertContains(reader_response, 'pdf-reader.js')
+            self.assertContains(reader_response, 'data-product-sidebar-collapse')
+            self.assertEqual(reader_response['X-Frame-Options'], 'DENY')
+            self.assertContains(embedded_response, 'data-embedded-reader="true"')
+            self.assertNotContains(embedded_response, 'data-product-sidebar')
+            self.assertEqual(embedded_response['X-Frame-Options'], 'SAMEORIGIN')
             self.assertEqual(inline_response['Content-Type'], 'application/pdf')
             self.assertTrue(inline_response['Content-Disposition'].startswith('inline;'))
             self.assertTrue(download_response['Content-Disposition'].startswith('attachment;'))
             self.assertEqual(inline_response['Cache-Control'], 'private, no-store')
         finally:
+            embedded_response.close()
             inline_response.close()
             download_response.close()
 

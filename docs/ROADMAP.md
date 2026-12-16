@@ -68,20 +68,27 @@ Folio is initially being developed as a personal-use product, with the architect
 **Objective:** Transform libraries into interactive spatial workspaces.
 
 ### Planned work
-- Integrate Konva.js.
-- Build the infinite canvas experience.
-- Implement canvas panning and zooming.
-- Represent documents as visual objects.
-- Support dragging and positioning documents.
-- Persist document positions.
-- Implement basic connections between documents.
-- Restore canvas state when reopening a library.
+- Present libraries as projects in a workspace-oriented overview with search, starred projects, activity metadata, and previews of actual canvas contents.
+- Create persistent canvas state atomically with every new project; support empty canvases before document upload.
+- Use a shared collapsible sidebar across authenticated project, document, reader, workspace, and account-settings pages.
+- Unify marketing/product typography and icon treatment; support monochrome light and dark themes through the saved account preference.
+- Integrate Konva.js for a spatial document canvas.
+- Add dark/light account preferences and a responsive workspace.
+- Support document selection, dragging, multi-selection, panning, zooming, and fit-to-view.
+- Persist document positions, stacking order, and per-library camera state.
+- Add PDF previews and open the existing PDF.js reader in a workspace overlay.
 
 ### Completion criteria
+- Every project opens an independent persistent canvas, including when it has no documents.
+- Project previews reflect persisted canvas contents.
+- Authenticated product pages share responsive, collapsible navigation.
+- Typography, icons, and black/white theme styling are consistent across marketing and product surfaces.
 - A library opens into an interactive canvas.
 - Documents can be arranged spatially.
-- Canvas positions persist between sessions.
-- Users can navigate around the workspace smoothly.
+- Canvas positions and camera state persist between visits.
+- Users can open and close the PDF.js reader without losing their workspace.
+- Theme preference is saved to the user's account.
+- Ownership checks protect workspace and theme update endpoints.
 
 ---
 
@@ -150,9 +157,9 @@ These can be reconsidered after the core product is working.
 | Phase | Status |
 |---|---|
 | Phase 1 — Project Foundation | Implemented |
-| Phase 2 — Document Management and PDF Reading | In progress |
-| Phase 3 — Spatial Canvas | Not started |
+| Phase 2 — Document Management and PDF Reading | Implemented |
+| Phase 3 — Spatial Canvas | In progress |
 | Phase 4 — AI Intelligence | Not started |
 | Phase 5 — Knowledge Connections | Not started |
 
-**Current focus:** Complete and verify Phase 2. Do not begin the spatial canvas until this phase is complete.
+**Current focus:** Verify the shared shell and theme across signed-in desktop/mobile pages, then complete interaction and persistence checks. Interactive document-to-document connections remain future work.

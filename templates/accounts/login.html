@@ -12,10 +12,14 @@
         <div class="auth-tabs" role="tablist" aria-label="Choose an authentication option">
             <a href="{% url 'account_login' %}{% if redirect_field_value %}?{{ redirect_field_name }}={{ redirect_field_value|urlencode }}{% endif %}" id="sign-in-tab" role="tab" data-auth-tab="login"
                aria-controls="sign-in-panel" aria-selected="{% if auth_mode == 'login' %}true{% else %}false{% endif %}"
-               tabindex="{% if auth_mode == 'login' %}0{% else %}-1{% endif %}">Sign In</a>
+               tabindex="{% if auth_mode == 'login' %}0{% else %}-1{% endif %}">
+                {% include "components/icon.html" with name="book-open" size=16 %} Sign In
+            </a>
             <a href="{% url 'account_signup' %}{% if redirect_field_value %}?{{ redirect_field_name }}={{ redirect_field_value|urlencode }}{% endif %}" id="create-account-tab" role="tab" data-auth-tab="signup"
                aria-controls="create-account-panel" aria-selected="{% if auth_mode == 'signup' %}true{% else %}false{% endif %}"
-               tabindex="{% if auth_mode == 'signup' %}0{% else %}-1{% endif %}">Create Account</a>
+               tabindex="{% if auth_mode == 'signup' %}0{% else %}-1{% endif %}">
+                {% include "components/icon.html" with name="user-round-plus" size=16 %} Create Account
+            </a>
         </div>
 
         {% if google_login_enabled %}
@@ -30,6 +34,7 @@
 
         <section id="sign-in-panel" class="auth-panel" role="tabpanel" aria-labelledby="sign-in-tab"
                  data-auth-panel="login" {% if auth_mode != 'login' %}hidden{% endif %}>
+            <span class="auth-panel-mark" aria-hidden="true">{% include "components/icon.html" with name="book-open" size=26 %}</span>
             <h1>Continue your work.</h1>
             <p>Sign in to open your personal learning libraries.</p>
             <form method="post" action="{% url 'account_login' %}" class="auth-form">
@@ -46,6 +51,7 @@
 
         <section id="create-account-panel" class="auth-panel" role="tabpanel" aria-labelledby="create-account-tab"
                  data-auth-panel="signup" {% if auth_mode != 'signup' %}hidden{% endif %}>
+            <span class="auth-panel-mark" aria-hidden="true">{% include "components/icon.html" with name="user-round-plus" size=26 %}</span>
             <h1>Create your account.</h1>
             <p>Start building a more connected learning space.</p>
             <form method="post" action="{% url 'account_signup' %}" class="auth-form">

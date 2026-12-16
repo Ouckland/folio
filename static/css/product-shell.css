@@ -1,0 +1,349 @@
+.product-shell-body {
+    height: 100vh;
+    overflow: hidden;
+}
+
+.product-shell {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--paper);
+    color: var(--ink);
+}
+
+.product-sidebar {
+    position: relative;
+    z-index: 20;
+    display: flex;
+    width: 258px;
+    min-width: 258px;
+    flex-direction: column;
+    padding: 18px 14px 12px;
+    border-right: 1px solid var(--line);
+    background: var(--nav-surface);
+    transition: width .25s ease, min-width .25s ease, padding .25s ease, transform .25s ease;
+}
+
+.product-sidebar-brand-row {
+    display: flex;
+    min-height: 46px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 4px 0 8px;
+}
+
+.product-sidebar-wordmark {
+    color: var(--ink);
+    font: 32px/.9 var(--font-display);
+    letter-spacing: -.055em;
+}
+
+.product-sidebar-wordmark span { color: var(--accent); }
+
+.product-sidebar-collapse, .product-mobile-toggle {
+    display: inline-grid;
+    width: 36px;
+    height: 36px;
+    place-items: center;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: border-color .2s, color .2s, background-color .2s;
+}
+
+.product-sidebar-collapse:hover, .product-mobile-toggle:hover {
+    border-color: var(--line);
+    background: var(--surface);
+    color: var(--ink);
+}
+
+.product-sidebar-collapse .folio-icon, .product-mobile-toggle .folio-icon {
+    width: 18px;
+    height: 18px;
+}
+
+.product-sidebar-create {
+    display: flex;
+    min-height: 42px;
+    align-items: center;
+    gap: 11px;
+    margin: 22px 2px 22px;
+    padding: 0 12px;
+    border: 1px solid var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+    transition: transform .2s, box-shadow .2s;
+}
+
+.product-sidebar-create:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(0,0,0,.14);
+}
+
+.product-sidebar-create .folio-icon { width: 19px; height: 19px; }
+.product-sidebar-nav { display: grid; gap: 3px; }
+
+.product-sidebar-link {
+    display: flex;
+    width: 100%;
+    min-height: 39px;
+    align-items: center;
+    gap: 11px;
+    padding: 0 10px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: 600 var(--text-xs) var(--font-body);
+    text-align: left;
+    cursor: pointer;
+    transition: background-color .18s, color .18s;
+}
+
+.product-sidebar-link:hover, .product-sidebar-link.is-active {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    color: var(--ink);
+}
+
+.product-sidebar-link .folio-icon { width: 17px; height: 17px; }
+.product-sidebar-project { margin-top: 30px; }
+
+.product-sidebar-section-label {
+    margin: 0 10px 9px;
+    color: var(--muted);
+    font: 500 9px var(--font-label);
+    letter-spacing: .12em;
+    text-transform: uppercase;
+}
+
+.product-sidebar-project-name {
+    overflow: hidden;
+    margin: 0 10px 8px;
+    color: var(--ink);
+    font: 400 var(--text-lg)/1.2 var(--font-display);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.product-sidebar-bottom {
+    display: grid;
+    gap: 5px;
+    margin-top: auto;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+}
+
+.product-sidebar-theme {
+    justify-content: flex-start;
+    width: 100%;
+    min-height: 36px;
+    border-radius: 0;
+    padding: 0 10px;
+    font: 600 var(--text-xs) var(--font-body);
+}
+
+.product-sidebar-account {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 9px;
+    padding: 12px 4px 0;
+    border-top: 1px solid var(--line);
+}
+
+.product-sidebar-avatar {
+    display: grid;
+    width: 30px;
+    height: 30px;
+    flex: 0 0 auto;
+    place-items: center;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--accent);
+    font: 500 var(--text-xs) var(--font-label);
+}
+
+.product-sidebar-user-name {
+    overflow: hidden;
+    flex: 1;
+    color: var(--muted);
+    font-size: 10px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.product-sidebar-account form { display: contents; }
+
+.product-sidebar-logout {
+    display: grid;
+    width: 32px;
+    height: 32px;
+    place-items: center;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+}
+
+.product-sidebar-logout:hover { border-color: var(--line); color: var(--ink); }
+.product-sidebar-logout .folio-icon { width: 16px; height: 16px; }
+
+.product-shell-main {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+}
+
+.product-shell-topbar {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    min-height: 62px;
+    align-items: center;
+    gap: 16px;
+    padding: 0 clamp(20px, 3vw, 42px);
+    border-bottom: 1px solid var(--line);
+    background: var(--nav-surface);
+}
+
+.product-mobile-toggle { display: none; }
+
+.product-shell-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--muted);
+    font: 9px var(--font-label);
+    letter-spacing: .12em;
+}
+
+.product-shell-breadcrumb a { color: var(--ink); }
+.product-shell-project-name {
+    overflow: hidden;
+    margin-left: auto;
+    color: var(--muted);
+    font: italic 400 var(--text-sm) var(--font-display);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.product-shell-content {
+    min-width: 0;
+    min-height: 0;
+    flex: 1;
+    overflow: auto;
+}
+
+.product-shell-content.is-workspace-content { overflow: hidden; }
+.product-shell-content > .pdf-reader { height: 100%; min-height: 0; }
+.product-shell-content.is-workspace-content > .workspace-app { height: 100%; min-height: 0; }
+.product-shell-content.folio-auth-main { align-content: start; }
+.product-shell-content.is-workspace-content > .workspace-app { height: 100%; min-height: 0; }
+.product-shell-content > .messages { margin: 12px 20px; }
+
+.product-shell button:focus-visible, .product-shell a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
+
+.product-sidebar-backdrop { display: none; }
+
+.product-shell.is-sidebar-collapsed .product-sidebar {
+    width: 76px;
+    min-width: 76px;
+    padding-right: 10px;
+    padding-left: 10px;
+}
+
+.is-sidebar-collapsed .product-sidebar-brand-row { justify-content: center; padding: 0; }
+.is-sidebar-collapsed .product-sidebar-wordmark,
+.is-sidebar-collapsed .product-sidebar-create span,
+.is-sidebar-collapsed .product-sidebar-link > span,
+.is-sidebar-collapsed .product-sidebar-project {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0,0,0,0);
+    white-space: nowrap;
+    clip-path: inset(50%);
+}
+
+.is-sidebar-collapsed .product-sidebar-brand-row { margin-bottom: 20px; }
+.is-sidebar-collapsed .product-sidebar-collapse { transform: rotate(180deg); }
+.is-sidebar-collapsed .product-sidebar-create { justify-content: center; padding: 0; }
+.is-sidebar-collapsed .product-sidebar-link { justify-content: center; padding: 0; }
+.is-sidebar-collapsed .product-sidebar-bottom { align-items: center; }
+.is-sidebar-collapsed .product-sidebar-theme { justify-content: center; padding: 0; }
+.is-sidebar-collapsed .product-sidebar-user-name { display: none; }
+.is-sidebar-collapsed .product-sidebar-account { justify-content: center; flex-wrap: wrap; }
+.is-sidebar-collapsed .product-sidebar-logout { width: 30px; }
+
+@media (max-width: 760px) {
+    .product-sidebar {
+        position: fixed;
+        inset: 0 auto 0 0;
+        width: min(300px, calc(100vw - 54px));
+        min-width: 0;
+        box-shadow: 20px 0 50px rgba(0,0,0,.16);
+        transform: translateX(-110%);
+    }
+    .product-sidebar-collapse { display: none; }
+
+    .product-shell.is-sidebar-open .product-sidebar { transform: translateX(0); }
+    .product-shell.is-sidebar-collapsed .product-sidebar {
+        width: min(300px, calc(100vw - 54px));
+        min-width: 0;
+        padding: 18px 14px 12px;
+    }
+
+    .product-shell.is-sidebar-collapsed .product-sidebar-wordmark,
+    .product-shell.is-sidebar-collapsed .product-sidebar-create span,
+    .product-shell.is-sidebar-collapsed .product-sidebar-link > span,
+    .product-shell.is-sidebar-collapsed .product-sidebar-project {
+        position: static;
+        width: auto;
+        height: auto;
+        overflow: visible;
+        clip: auto;
+        white-space: normal;
+        clip-path: none;
+    }
+
+    .product-shell.is-sidebar-collapsed .product-sidebar-brand-row { justify-content: space-between; padding: 0 4px 0 8px; }
+    .product-shell.is-sidebar-collapsed .product-sidebar-collapse { transform: none; }
+    .product-shell.is-sidebar-collapsed .product-sidebar-create { justify-content: flex-start; padding: 0 12px; }
+    .product-shell.is-sidebar-collapsed .product-sidebar-link { justify-content: flex-start; padding: 0 10px; }
+    .product-shell.is-sidebar-collapsed .product-sidebar-bottom { align-items: stretch; }
+    .product-shell.is-sidebar-collapsed .product-sidebar-theme { justify-content: flex-start; padding: 0 10px; }
+    .product-shell.is-sidebar-collapsed .product-sidebar-user-name { display: block; }
+    .product-shell.is-sidebar-collapsed .product-sidebar-account { justify-content: flex-start; flex-wrap: nowrap; }
+
+    .product-sidebar-backdrop {
+        position: fixed;
+        z-index: 19;
+        inset: 0;
+        display: block;
+        border: 0;
+        background: rgba(0,0,0,.45);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity .25s;
+    }
+
+    .product-shell.is-sidebar-open .product-sidebar-backdrop { opacity: 1; pointer-events: auto; }
+    .product-mobile-toggle { display: inline-grid; flex: 0 0 auto; }
+    .product-shell-topbar { min-height: 56px; gap: 10px; padding: 0 12px; }
+    .product-shell-breadcrumb { gap: 6px; font-size: 8px; }
+    .product-shell-project-name { max-width: 42vw; font-size: 12px; }
+    .product-shell-content > .workspace-app { height: 100%; min-height: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .product-sidebar, .product-sidebar-backdrop { transition: none; }
+}

@@ -23,7 +23,7 @@
                 <h1><span>Documents</span> <span>unfold</span> <span>into</span> <span>knowledge.</span></h1>
                 <p>Bring documents together, explore ideas and discover the connections between what you learn.</p>
                 <div class="arrival-actions">
-                    <a class="button button-primary" href="{% if user.is_authenticated %}{% url 'libraries:dashboard' %}{% else %}{% url 'account_login' %}{% endif %}">Get started</a>
+                    <a class="button button-primary" href="{% if user.is_authenticated %}{% url 'libraries:dashboard' %}{% else %}{% url 'account_login' %}{% endif %}">Get started {% include "components/icon.html" with name="arrow-up-right" size=22 icon_class="action-icon" %}</a>
                     <a class="button button-secondary" href="{% url 'how_it_works' %}">Explore how it works</a>
                 </div>
             </article>
@@ -116,7 +116,7 @@
                 <p class="section-label">Begin exploring</p>
                 <h2>Make room for better understanding.</h2>
                 <p>Bring your documents together. Explore what connects them.</p>
-                <a class="button button-primary" href="{% if user.is_authenticated %}{% url 'libraries:dashboard' %}{% else %}{% url 'account_login' %}{% endif %}">Get started with Folio</a>
+                <a class="button button-primary" href="{% if user.is_authenticated %}{% url 'libraries:dashboard' %}{% else %}{% url 'account_login' %}{% endif %}">Get started with Folio {% include "components/icon.html" with name="arrow-up-right" size=22 icon_class="action-icon" %}</a>
             </article>
         </div>
 

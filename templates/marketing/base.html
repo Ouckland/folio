@@ -6,9 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Folio is a spatial learning and knowledge workspace.">
     <title>{% block title %}Folio — Documents unfold into knowledge{% endblock %}</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Serif+Display&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+    {% include "components/font_assets.html" %}
+    <link rel="stylesheet" href="{% static 'css/design-tokens.css' %}">
     <link rel="stylesheet" href="{% static 'css/marketing.css' %}">
     <link rel="stylesheet" href="{% static 'css/spatial.css' %}">
     <link rel="stylesheet" href="{% static 'css/auth.css' %}">
@@ -31,9 +30,8 @@
             {% endif %}
             <a class="nav-cta" href="{% if user.is_authenticated %}{% url 'libraries:dashboard' %}{% else %}{% url 'account_login' %}{% endif %}">Get started</a>
         </div>
-        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu">
-            <span></span><span></span>
-            <span class="sr-only">Open menu</span>
+        <button class="menu-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu">
+            {% include "components/icon.html" with name="menu" size=22 %}
         </button>
     </header>
     <div class="mobile-menu" id="mobile-menu" hidden>
@@ -62,9 +60,9 @@
             </footer>
         </div>
         <div class="canvas-controls" aria-label="Canvas controls">
-            <button type="button" data-zoom-out aria-label="Zoom out">−</button>
+            <button type="button" data-zoom-out aria-label="Zoom out" title="Zoom out">{% include "components/icon.html" with name="zoom-out" %}</button>
             <span data-zoom-level>100%</span>
-            <button type="button" data-zoom-in aria-label="Zoom in">+</button>
+            <button type="button" data-zoom-in aria-label="Zoom in" title="Zoom in">{% include "components/icon.html" with name="zoom-in" %}</button>
             <button type="button" data-reset-view>Overview</button>
         </div>
         <p class="canvas-hint">Scroll to zoom · Drag to explore</p>
