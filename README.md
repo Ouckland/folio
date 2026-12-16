@@ -1,0 +1,87 @@
+# Folio
+
+**Documents unfold into knowledge.**
+
+Folio is a spatial learning and knowledge workspace that reimagines how people organize, explore, understand, and connect information.
+
+Instead of traditional folder-based file management, Folio provides an interactive canvas where documents exist as visual objects that users can explore.
+
+Users can zoom into documents, navigate individual pages, connect related materials, and interact with AI to understand concepts across multiple sources.
+
+## The Vision
+
+Transform static documents into an interconnected, explorable learning environment.
+
+Folio is initially being developed as a personal learning tool, with a focus on making university study materials easier to navigate, understand, and revise.
+
+## Core Concepts
+
+### 1. Spatial Libraries
+Create libraries around courses, subjects, or topics. Each library provides an interactive workspace for its documents.
+
+### 2. Infinite Canvas
+Documents appear as visual objects rather than conventional file listings. Users can move, arrange, group, and connect them on an interactive canvas.
+
+### 3. Nested Document Navigation
+Zoom into a document to explore its pages. Navigate through its contents and zoom back out to return to the document and library workspace.
+
+### 4. Contextual AI Learning
+Interact with AI models that understand uploaded documents. Ask questions about individual documents, entire libraries, or selected pages.
+
+### 5. Cross-Document Intelligence
+Select specific pages from different documents and ask AI to explain their relationships, identify shared concepts, compare explanations, and connect related information.
+
+### 6. Knowledge Connections
+Save relationships between documents, pages, and concepts as persistent connections within the visual workspace.
+
+## Core Experience
+
+The intended workflow:
+
+`LIBRARY → DOCUMENT → PAGE → CONTEXT → CONNECTION → UNDERSTANDING`
+
+## Technology Stack
+
+| Component | Technology |
+|---|---|
+| Backend | Python / Django |
+| Frontend | Django Templates, HTML, CSS, JavaScript |
+| Database | PostgreSQL |
+| PDF Rendering | PDF.js |
+| Canvas | To be determined |
+| AI Integration | LLM APIs |
+| Background Tasks | Celery (when needed) |
+| Vector Search | pgvector (when needed) |
+
+## Development Principles
+
+- Spatial organization over traditional folder structures.
+- Exploration over conventional file navigation.
+- Contextual understanding over isolated AI conversations.
+- Source-grounded AI responses with document and page references.
+- Simplicity and usability over unnecessary features.
+
+## Initial Scope
+
+The first version focuses on:
+
+- Creating and managing libraries.
+- Uploading and organizing PDF documents.
+- Interactive infinite canvas.
+- Zoom-based PDF navigation.
+- AI-powered document conversations.
+- Page-level contextual selection.
+- Cross-document explanations and comparisons.
+- Persistent document and page connections.
+
+## Project Status
+
+Early development.
+
+Folio is being built for personal use first. Product decisions and additional features will be guided by actual learning and usage.
+
+## Long-Term Direction
+
+Folio aims to become a spatial knowledge environment for students, researchers, and anyone working with large collections of information.
+
+**The goal is not just to store knowledge, but to make it explorable and understandable.**
