@@ -7,6 +7,14 @@ class LibraryForm(forms.ModelForm):
         model = Library
         fields = ['name', 'description']
         widgets = {
-            'name': forms.TextInput(attrs={'placeholder': 'e.g. Cognitive Science'}),
-            'description': forms.Textarea(attrs={'rows': 4, 'placeholder': 'What is this library for?'}),
+            'name': forms.TextInput(attrs={
+                'class': 'form-input',
+                'autocomplete': 'off',
+                'placeholder': 'e.g. Cognitive Science',
+            }),
+            'description': forms.Textarea(attrs={
+                'class': 'form-input',
+                'rows': 4,
+                'placeholder': 'What is this project for?',
+            }),
         }

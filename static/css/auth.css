@@ -53,6 +53,47 @@
 .folio-auth-body[data-theme="light"] .folio-auth-card form [type="submit"] {
     color: #fff;
 }
+.folio-auth-card-email { width: min(100%, 700px); }
+.account-settings-heading { margin-bottom: 30px; }
+.account-settings-heading .folio-auth-kicker { margin: 0 0 10px; }
+.account-settings-heading h1 { margin-bottom: 10px; }
+.account-settings-heading > p:last-child { margin: 0; }
+.account-email-section { padding-top: 24px; border-top: 1px solid var(--auth-line); }
+.account-email-section + .account-email-section { margin-top: 28px; }
+.account-email-section-heading { margin-bottom: 15px; }
+.account-email-section-heading h2 { margin: 0; color: var(--auth-ink); font: 400 24px/1.1 var(--font-display); letter-spacing: -.025em; }
+.account-email-section-heading p { margin: 7px 0 0; color: var(--auth-muted); font-size: 11px; line-height: 1.6; }
+.account-email-list { display: grid; gap: 8px; }
+.account-email-option {
+    display: flex;
+    min-width: 0;
+    min-height: 58px;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--auth-line);
+    background: rgba(255,255,255,.025);
+    cursor: pointer;
+    transition: border-color .2s, background-color .2s;
+}
+.folio-auth-card form .account-email-option { display: flex; margin: 0; color: var(--auth-ink); }
+.folio-auth-body[data-theme="light"] .account-email-option { background: rgba(0,0,0,.02); }
+.account-email-option:has(input:checked) { border-color: color-mix(in srgb, var(--auth-ink) 45%, var(--auth-line)); }
+.account-email-option input[type="radio"] { flex: 0 0 auto; margin: 0; accent-color: var(--auth-ink); }
+.account-email-address { min-width: 0; overflow-wrap: anywhere; color: var(--auth-ink); font-size: 12px; font-weight: 600; }
+.account-email-badges { display: flex; flex-wrap: wrap; gap: 5px; margin-left: auto; }
+.account-email-badge { padding: 4px 6px; border: 1px solid var(--auth-line); color: var(--auth-muted); font: 8px var(--font-label); text-transform: uppercase; }
+.account-email-badge.is-verified, .account-email-badge.is-primary { color: var(--auth-ink); }
+.account-email-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 13px; }
+.account-email-actions button, .account-email-add-form > button { min-height: 40px; padding: 0 12px; font-size: 10px; }
+.account-email-actions .secondary-button { border-color: var(--auth-line); background: transparent; color: var(--auth-ink); }
+.account-email-actions .account-email-remove { margin-left: auto; color: var(--auth-muted); }
+.account-email-actions .account-email-remove:hover { border-color: var(--auth-line); color: var(--auth-ink); }
+.account-email-add-form { display: grid; gap: 14px; }
+.account-email-add-form > button { justify-self: start; }
+.account-email-notice { margin-bottom: 24px; padding: 13px 15px; border: 1px solid var(--auth-line); background: rgba(127,127,127,.08); }
+.account-email-notice p { margin: 0; color: var(--auth-muted); font-size: 11px; line-height: 1.6; }
+.account-email-notice strong { color: var(--auth-ink); }
 .folio-auth-html, .folio-auth-html body {
     width: 100%;
     height: auto;
@@ -288,6 +329,10 @@
     .signin-page .signin-card { width: min(440px, calc(100vw - 28px)); padding: 24px 20px; }
     .signin-page .signin-wordmark { left: 18px; top: 8px; }
     .signin-page .auth-panel h1 { font-size: 34px; }
+    .account-email-option { align-items: flex-start; flex-wrap: wrap; gap: 9px; }
+    .account-email-badges { width: 100%; margin-left: 25px; }
+    .account-email-actions button { flex: 1 1 calc(50% - 8px); }
+    .account-email-actions .account-email-remove { margin-left: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

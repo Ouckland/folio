@@ -20,13 +20,20 @@ class DocumentUploadForm(PDFUploadFormMixin, forms.Form):
         widget=forms.TextInput(attrs={'placeholder': 'Use the filename if left blank'}),
     )
     file = forms.FileField(
-        widget=forms.FileInput(attrs={'accept': '.pdf,application/pdf'})
+        widget=forms.FileInput(attrs={
+            'accept': '.pdf,application/pdf',
+            'class': 'upload-file-input visually-hidden',
+            'aria-describedby': 'upload-file-hint upload-file-status',
+        })
     )
 
 
 class DocumentReplaceForm(PDFUploadFormMixin, forms.Form):
     file = forms.FileField(
-        widget=forms.FileInput(attrs={'accept': '.pdf,application/pdf'})
+        widget=forms.FileInput(attrs={
+            'accept': '.pdf,application/pdf',
+            'class': 'upload-file-input visually-hidden',
+        })
     )
 
 

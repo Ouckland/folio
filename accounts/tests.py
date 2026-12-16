@@ -1,5 +1,6 @@
 import json
 
+from allauth.account.models import EmailAddress
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
@@ -105,9 +106,31 @@ class ThemePreferenceTests(TestCase):
         response = self.client.get(reverse('account_email'))
 
         self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'account/email.html')
         self.assertContains(response, 'data-product-shell')
         self.assertContains(response, 'data-product-sidebar-collapse')
+        self.assertContains(response, 'Add an email address')
+        self.assertContains(response, 'name="action_add"')
         self.assertContains(response, 'css/product-shell.css', html=False)
+
+    def test_account_email_page_lists_verified_addresses_with_all_actions(self):
+        EmailAddress.objects.create(
+            user=self.user,
+            email=self.user.email,
+            primary=True,
+            verified=True,
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('account_email'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.user.email)
+        self.assertContains(response, 'account-email-badge is-verified')
+        self.assertContains(response, 'account-email-badge is-primary')
+        self.assertContains(response, 'name="action_primary"')
+        self.assertContains(response, 'name="action_send"')
+        self.assertContains(response, 'name="action_remove"')
 
     def test_authenticated_user_can_save_theme_to_their_account(self):
         self.client.force_login(self.user)

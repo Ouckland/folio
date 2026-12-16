@@ -49,6 +49,23 @@ class LibraryOwnershipTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertTrue(Library.objects.filter(owner=self.owner, name='Physics').exists())
 
+    def test_project_form_renders_labeled_fields_hints_and_validation(self):
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse('libraries:create'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="id_name"')
+        self.assertContains(response, 'id="id_description"')
+        self.assertContains(response, 'Choose a name you’ll recognize')
+        self.assertContains(response, 'What is this project for?')
+
+        invalid = self.client.post(
+            reverse('libraries:create'),
+            {'name': '', 'description': 'A test project'},
+        )
+        self.assertEqual(invalid.status_code, 200)
+        self.assertContains(invalid, 'This field is required.')
+
     def test_owner_can_view_detail(self):
         self.client.force_login(self.owner)
         response = self.client.get(reverse('libraries:detail', args=[self.library.pk]))

@@ -26,7 +26,7 @@
         <div>
             <p class="eyebrow">Add to your library</p>
             <h2 id="upload-heading">Upload a PDF</h2>
-            <p class="muted-copy">PDF files only · Up to {{ max_upload_mb }} MB</p>
+            <p class="muted-copy">One PDF at a time · Up to {{ max_upload_mb }} MB</p>
         </div>
         <form class="document-upload-form" method="post" enctype="multipart/form-data"
               action="{% url 'documents:upload' library_id=library.pk %}" data-document-upload-form>
@@ -35,8 +35,18 @@
                 <div class="form-errors" role="alert">{{ upload_form.non_field_errors }}</div>
             {% endif %}
             <div class="form-field">
-                <label for="{{ upload_form.file.id_for_label }}">PDF file</label>
+                <span class="form-field-label" id="upload-file-label">PDF file</span>
+                <label class="upload-dropzone" for="{{ upload_form.file.id_for_label }}" data-upload-dropzone>
+                    <span class="upload-dropzone-icon" aria-hidden="true">{% include "components/icon.html" with name="upload" size=24 %}</span>
+                    <span class="upload-dropzone-copy">
+                        <strong>Drop a PDF here</strong>
+                        <span>or <span class="upload-browse-link">browse files</span></span>
+                    </span>
+                    <span class="upload-dropzone-file" data-upload-file-name>No file selected</span>
+                </label>
                 {{ upload_form.file }}
+                <span class="field-hint" id="upload-file-hint">PDF only, up to {{ max_upload_mb }} MB. Your file is checked before it is added.</span>
+                <span class="field-hint upload-file-status" id="upload-file-status" data-upload-file-status role="status" aria-live="polite"></span>
                 {% if upload_form.file.errors %}<div class="field-errors" role="alert">{{ upload_form.file.errors }}</div>{% endif %}
             </div>
             <div class="form-field">

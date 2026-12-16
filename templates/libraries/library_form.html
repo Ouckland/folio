@@ -1,11 +1,13 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}{% if library %}{% else %}Create a project{% endif %} — Folio{% endblock %}
+{% block title %}{% if library %}Edit project{% else %}Create a project{% endif %} — Folio{% endblock %}
+{% block shell_label %}{% if library %}Project settings{% else %}New project{% endif %}{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'css/project-workspace.css' %}">{% endblock %}
 {% block content %}
 <section class="page-shell narrow">
     <a class="back-link" href="{% if library %}{% url 'libraries:detail' pk=library.pk %}{% else %}{% url 'libraries:dashboard' %}{% endif %}">
         {% include "components/icon.html" with name="chevron-left" size=16 %}
+        <span>{% if library %}Back to project{% else %}Back to projects{% endif %}</span>
     </a>
     <header class="page-header">
         <div>
@@ -16,12 +18,40 @@
     </header>
     <form class="library-form motion-card" data-motion="lift" method="post" data-reveal>
         {% csrf_token %}
-        {{ form.as_p }}
-        {% if form.errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
-        <button class="primary-button" type="submit">
-            {% if library %}{% include "components/icon.html" with name="settings" %}<span>Save project</span>
-            {% else %}{% include "components/icon.html" with name="plus" %}<span>Create project</span>{% endif %}
-        </button>
+        <div class="library-form-intro">
+            <span class="library-form-icon" aria-hidden="true">{% include "components/icon.html" with name="folder" size=21 %}</span>
+            <div>
+                <p class="eyebrow">{% if library %}PROJECT DETAILS{% else %}PROJECT SETUP{% endif %}</p>
+                <h2>{% if library %}Make it yours{% else %}Give this space a name{% endif %}</h2>
+                <p>{% if library %}Update the name and context for this canvas.{% else %}Add a name and a little context. You can add documents whenever you’re ready.{% endif %}</p>
+            </div>
+        </div>
+        {% if form.non_field_errors %}
+            <div class="library-form-errors" role="alert">{{ form.non_field_errors }}</div>
+        {% endif %}
+        <div class="library-form-fields">
+            {% for field in form %}
+                <div class="library-form-field{% if field.errors %} has-errors{% endif %}">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.name == "name" %}
+                        <span class="library-field-hint">Choose a name you’ll recognize in your project list.</span>
+                    {% elif field.name == "description" %}
+                        <span class="library-field-hint">Optional — describe the topic, course, or question for this space.</span>
+                    {% endif %}
+                    {% if field.errors %}
+                        <div class="library-field-errors" id="{{ field.html_name }}-errors" role="alert">{{ field.errors }}</div>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+        <div class="library-form-actions">
+            <button class="primary-button" type="submit">
+                {% if library %}{% include "components/icon.html" with name="settings" %}<span>Save changes</span>
+                {% else %}{% include "components/icon.html" with name="plus" %}<span>Create project</span>{% endif %}
+            </button>
+            <span class="library-form-footnote">Private to your account</span>
+        </div>
     </form>
 </section>
 {% endblock %}

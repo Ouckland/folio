@@ -131,6 +131,18 @@ class DocumentManagementTests(TestCase):
         self.assertContains(response, '1 page')
         self.assertContains(response, filesizeformat(document.file_size))
 
+    def test_upload_form_has_accessible_drag_and_drop_picker(self):
+        response = self.client.get(
+            reverse('documents:library', kwargs={'library_id': self.library.pk})
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-upload-dropzone')
+        self.assertContains(response, 'data-upload-file-name')
+        self.assertContains(response, 'data-upload-file-status')
+        self.assertContains(response, 'class="upload-file-input visually-hidden"')
+        self.assertContains(response, 'documents/js/upload.js')
+
     def test_rename_replace_and_delete_manage_stored_files(self):
         document = self.create_document()
         old_file_name = document.file.name

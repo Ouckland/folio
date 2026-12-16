@@ -34,9 +34,9 @@
                 <div class="product-shell-breadcrumb">
                     <a href="{% url 'libraries:dashboard' %}">FOLIO</a>
                     <span aria-hidden="true">/</span>
-                    <span>{% trans "Account" %}</span>
+                    <span>{% if request.resolver_match.url_name == "account_email" %}{% trans "Email settings" %}{% else %}{% trans "Account" %}{% endif %}</span>
                 </div>
-                <span class="product-shell-project-name">{% trans "Account settings" %}</span>
+                <span class="product-shell-project-name">{% if request.resolver_match.url_name == "account_email" %}{% trans "Manage your email addresses" %}{% else %}{% trans "Account settings" %}{% endif %}</span>
             </header>
             <main class="product-shell-content folio-auth-main">
     {% else %}
@@ -50,7 +50,7 @@
     </header>
     <main class="folio-auth-main">
     {% endif %}
-        <section class="folio-auth-card">
+        <section class="folio-auth-card{% if request.resolver_match.url_name == 'account_email' %} folio-auth-card-email{% endif %}">
             <div class="folio-auth-card-top">
                 <span class="folio-auth-kicker">{% trans "Folio account" %}</span>
                 <span class="folio-auth-index" aria-hidden="true">01 / ACCESS</span>

@@ -4,7 +4,71 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const progress = form.querySelector('[data-upload-progress]');
     const status = form.querySelector('[data-upload-status]');
+    const fileStatus = form.querySelector('[data-upload-file-status]');
+    const fileInput = form.querySelector('input[type="file"]');
+    const dropzone = form.querySelector('[data-upload-dropzone]');
+    const fileName = form.querySelector('[data-upload-file-name]');
     const submit = form.querySelector('button[type="submit"]');
+
+    const formatFileSize = (size) => {
+        if (size < 1024 * 1024) return `${Math.max(1, Math.round(size / 1024))} KB`;
+        return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+    };
+
+    const showFile = (file) => {
+        fileName.textContent = file ? `${file.name} · ${formatFileSize(file.size)}` : 'No file selected';
+        fileStatus.textContent = '';
+        fileStatus.classList.remove('upload-status-error');
+        dropzone.classList.remove('is-invalid');
+    };
+
+    const isPdf = (file) => /\.pdf$/i.test(file.name);
+
+    fileInput.addEventListener('change', () => showFile(fileInput.files[0]));
+
+    dropzone.addEventListener('dragenter', (event) => {
+        event.preventDefault();
+        dropzone.classList.add('is-dragging');
+    });
+    dropzone.addEventListener('dragover', (event) => {
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'copy';
+        dropzone.classList.add('is-dragging');
+    });
+    dropzone.addEventListener('dragleave', (event) => {
+        if (!event.relatedTarget || !dropzone.contains(event.relatedTarget)) {
+            dropzone.classList.remove('is-dragging');
+        }
+    });
+    dropzone.addEventListener('drop', (event) => {
+        event.preventDefault();
+        dropzone.classList.remove('is-dragging');
+
+        if (event.dataTransfer.files.length > 1) {
+            fileInput.value = '';
+            showFile(null);
+            fileStatus.textContent = 'Drop one PDF at a time.';
+            fileStatus.classList.add('upload-status-error');
+            dropzone.classList.add('is-invalid');
+            return;
+        }
+
+        const [file] = event.dataTransfer.files;
+        if (!file) return;
+        if (!isPdf(file)) {
+            fileInput.value = '';
+            showFile(null);
+            fileStatus.textContent = 'Choose a PDF file to continue.';
+            fileStatus.classList.add('upload-status-error');
+            dropzone.classList.add('is-invalid');
+            return;
+        }
+
+        const transfer = new DataTransfer();
+        transfer.items.add(file);
+        fileInput.files = transfer.files;
+        showFile(file);
+    });
 
     form.addEventListener('submit', (event) => {
         event.preventDefault();

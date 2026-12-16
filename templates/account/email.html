@@ -1,0 +1,87 @@
+{% extends "account/base_manage_email.html" %}
+{% load allauth i18n static %}
+
+{% block head_title %}{% trans "Email settings" %}{% endblock %}
+
+{% block content %}
+    <header class="account-settings-heading">
+        <p class="folio-auth-kicker">{% trans "Account security" %}</p>
+        <h1>{% trans "Email settings" %}</h1>
+        <p>{% trans "Manage the addresses used to sign in and receive account notifications." %}</p>
+    </header>
+
+    {% if emailaddresses %}
+        <section class="account-email-section" aria-labelledby="email-addresses-heading">
+            <div class="account-email-section-heading">
+                <h2 id="email-addresses-heading">{% trans "Your email addresses" %}</h2>
+                <p>{% trans "Select an address, then choose an action." %}</p>
+            </div>
+            {% url 'account_email' as email_url %}
+            <form class="account-email-form" method="post" action="{{ email_url }}">
+                {% csrf_token %}
+                <div class="account-email-list" role="radiogroup" aria-labelledby="email-addresses-heading">
+                    {% for radio in emailaddress_radios %}
+                        {% with emailaddress=radio.emailaddress %}
+                            <label class="account-email-option" for="{{ radio.id }}">
+                                <input type="radio" name="email" value="{{ emailaddress.email }}"
+                                       id="{{ radio.id }}" {% if radio.checked %}checked{% endif %}>
+                                <span class="account-email-address">{{ emailaddress.email }}</span>
+                                <span class="account-email-badges">
+                                    {% if emailaddress.verified %}
+                                        <span class="account-email-badge is-verified">{% trans "Verified" %}</span>
+                                    {% else %}
+                                        <span class="account-email-badge">{% trans "Unverified" %}</span>
+                                    {% endif %}
+                                    {% if emailaddress.primary %}
+                                        <span class="account-email-badge is-primary">{% trans "Primary" %}</span>
+                                    {% endif %}
+                                </span>
+                            </label>
+                        {% endwith %}
+                    {% endfor %}
+                </div>
+                <div class="account-email-actions">
+                    <button class="primary-button" type="submit" name="action_primary">{% trans "Make primary" %}</button>
+                    <button class="secondary-button" type="submit" name="action_send">{% trans "Resend verification" %}</button>
+                    <button class="secondary-button account-email-remove" type="submit" name="action_remove">{% trans "Remove" %}</button>
+                </div>
+            </form>
+        </section>
+    {% else %}
+        <div class="account-email-notice" role="status">
+            {% include "account/snippets/warn_no_email.html" %}
+        </div>
+    {% endif %}
+
+    {% if can_add_email %}
+        <section class="account-email-section account-email-add" aria-labelledby="add-email-heading">
+            <div class="account-email-section-heading">
+                <h2 id="add-email-heading">{% trans "Add an email address" %}</h2>
+                <p>{% trans "We’ll send a verification link before it can be used." %}</p>
+            </div>
+            {% url 'account_email' as action_url %}
+            <form class="account-email-add-form" method="post" action="{{ action_url }}">
+                {% csrf_token %}
+                {% if form.non_field_errors %}
+                    <div class="library-form-errors" role="alert">{{ form.non_field_errors }}</div>
+                {% endif %}
+                <div class="library-form-field{% if form.email.errors %} has-errors{% endif %}">
+                    <label for="{{ form.email.id_for_label }}">{% trans "Email address" %}</label>
+                    {{ form.email }}
+                    {% if form.email.errors %}
+                        <div class="library-field-errors" role="alert">{{ form.email.errors }}</div>
+                    {% endif %}
+                </div>
+                <button class="primary-button" type="submit" name="action_add">{% trans "Add email" %}</button>
+            </form>
+        </section>
+    {% endif %}
+{% endblock content %}
+
+{% block extra_body %}
+    <script src="{% static 'account/js/account.js' %}"></script>
+    <script src="{% static 'account/js/onload.js' %}"></script>
+    <script data-allauth-onload="allauth.account.forms.manageEmailForm" type="application/json">{
+        "i18n": {"confirmDelete": "{% trans 'Do you really want to remove the selected email address?' %}"}
+    }</script>
+{% endblock extra_body %}
