@@ -37,8 +37,25 @@ if (reader) {
     const pageReferenceButton = reader.querySelector('[data-save-page-reference]');
     const referenceSubmitButton = reader.querySelector('.reader-reference-submit');
     const cancelReferenceButton = reader.querySelector('[data-cancel-reference]');
+    const connectionComposer = reader.querySelector('[data-connection-composer]');
+    const connectionForm = reader.querySelector('[data-connection-form]');
+    const connectionHeading = reader.querySelector('[data-connection-heading]');
+    const connectionSource = reader.querySelector('[data-connection-source]');
+    const connectionTarget = reader.querySelector('[data-connection-target]');
+    const connectionType = reader.querySelector('[data-connection-type]');
+    const connectionLabel = reader.querySelector('[data-connection-label]');
+    const connectionExplanation = reader.querySelector('[data-connection-explanation]');
+    const connectionError = reader.querySelector('[data-connection-error]');
+    const connectionSubmit = reader.querySelector('[data-connection-submit]');
+    const cancelConnectionButton = reader.querySelector('[data-cancel-connection]');
+    const connectionList = reader.querySelector('[data-connection-list]');
+    const connectionCount = reader.querySelector('[data-connection-count]');
+    const connectionEmpty = reader.querySelector('[data-connection-empty]');
+    const connectionDetails = reader.querySelector('[data-connections]');
     if (window.location.hash === '#references') {
         reader.querySelector('.reader-references').open = true;
+    } else if (window.location.hash === '#connections') {
+        connectionDetails.open = true;
     }
 
     let pdfDocument;
@@ -53,6 +70,7 @@ if (reader) {
     let textItemSpans = new Map();
     let activeReference = null;
     let pendingReference = null;
+    let editingConnectionUrl = null;
 
     const initialReferenceElement = document.getElementById('reader-initial-reference');
     const initialReference = initialReferenceElement
@@ -277,6 +295,13 @@ if (reader) {
     const appendReference = (reference) => {
         const item = document.createElement('li');
         item.className = 'reader-reference-item';
+        const option = document.createElement('option');
+        option.value = String(reference.id);
+        const referenceTitle = reference.label
+            || `${reference.kind === 'page' ? 'Page' : 'Passage'} · page ${reference.page_number}`;
+        option.textContent = `${reader.dataset.pdfName} · ${referenceTitle} · p. ${reference.page_number}${reference.is_stale ? ' · PDF replaced' : ''}`;
+        connectionSource.add(option.cloneNode(true));
+        connectionTarget.add(option);
         const link = document.createElement('a');
         link.href = reference.url;
 
@@ -294,6 +319,13 @@ if (reader) {
             link.append(excerpt);
         }
         item.append(link);
+        const connectButton = document.createElement('button');
+        connectButton.className = 'reader-reference-connect';
+        connectButton.type = 'button';
+        connectButton.dataset.startConnection = '';
+        connectButton.dataset.referenceId = String(reference.id);
+        connectButton.textContent = 'Connect';
+        item.append(connectButton);
         referenceList.prepend(item);
         referenceCount.textContent = String(Number(referenceCount.textContent) + 1);
         referenceEmpty.hidden = true;
@@ -301,6 +333,256 @@ if (reader) {
     };
 
     const readCsrfToken = () => referenceForm.querySelector('[name=csrfmiddlewaretoken]').value;
+
+    const updateConnectionCount = () => {
+        connectionCount.textContent = String(connectionList.children.length);
+        connectionEmpty.hidden = connectionList.children.length > 0;
+    };
+
+    const notifyWorkspaceConnection = (action, connectionOrId) => {
+        if (window.parent === window || reader.dataset.embeddedReader !== 'true') return;
+        const message = action === 'upsert'
+            ? {type: 'folio:connection-change', action, connection: connectionOrId}
+            : {type: 'folio:connection-change', action, connectionId: connectionOrId};
+        window.parent.postMessage(message, window.location.origin);
+    };
+
+    const renderConnection = (connection) => {
+        const item = document.createElement('li');
+        item.className = 'reader-connection-item';
+        item.dataset.connectionItem = '';
+        item.dataset.connectionId = String(connection.id);
+        item.dataset.detailUrl = connection.detail_url;
+
+        const heading = document.createElement('div');
+        heading.className = 'reader-connection-heading';
+        const type = document.createElement('strong');
+        type.textContent = connection.relationship_type_display;
+        heading.append(type);
+        if (connection.label) {
+            const label = document.createElement('span');
+            label.textContent = connection.label;
+            heading.append(label);
+        }
+        item.append(heading);
+
+        const endpoints = document.createElement('div');
+        endpoints.className = 'reader-connection-endpoints';
+        [connection.source, connection.target].forEach((reference, index) => {
+            if (index) {
+                const separator = document.createElement('span');
+                separator.setAttribute('aria-label', connection.is_directional ? 'to' : 'and');
+                separator.textContent = connection.is_directional ? '→' : '↔';
+                endpoints.append(separator);
+            }
+            const link = document.createElement('a');
+            link.href = reference.url;
+            link.textContent = `${reference.document_title} · p. ${reference.page_number} · ${reference.display_title}`;
+            endpoints.append(link);
+        });
+        item.append(endpoints);
+
+        if (connection.explanation) {
+            const explanation = document.createElement('p');
+            explanation.className = 'reader-connection-explanation';
+            explanation.textContent = connection.explanation;
+            item.append(explanation);
+        }
+        const createdAt = new Date(connection.created_at);
+        const creationMetadata = document.createElement('p');
+        creationMetadata.className = 'reader-connection-meta';
+        creationMetadata.textContent = `Created ${Number.isNaN(createdAt.getTime()) ? '' : createdAt.toLocaleString()}${connection.created_by ? ` by ${connection.created_by}` : ''}`;
+        item.append(creationMetadata);
+
+        const excerpts = document.createElement('details');
+        excerpts.className = 'reader-connection-excerpts';
+        const excerptsSummary = document.createElement('summary');
+        excerptsSummary.textContent = 'Reference excerpts';
+        excerpts.append(excerptsSummary);
+        [connection.source, connection.target].forEach((reference, index) => {
+            if (reference.selected_text) {
+                const excerpt = document.createElement('blockquote');
+                excerpt.textContent = reference.selected_text;
+                excerpts.append(excerpt);
+            } else {
+                const pageNote = document.createElement('p');
+                pageNote.textContent = `${index ? 'Target' : 'Source'} is a page reference.`;
+                excerpts.append(pageNote);
+            }
+            if (reference.is_stale) {
+                const staleNotice = document.createElement('p');
+                staleNotice.className = 'reader-reference-stale';
+                staleNotice.textContent = `${index ? 'Target' : 'Source'} PDF replaced · check reference`;
+                excerpts.append(staleNotice);
+            }
+        });
+        item.append(excerpts);
+
+        const actions = document.createElement('div');
+        actions.className = 'reader-connection-actions';
+        [
+            ['Edit', 'editConnection'],
+            ['Delete', 'deleteConnection'],
+        ].forEach(([text, action]) => {
+            const button = document.createElement('button');
+            button.className = 'reader-control';
+            button.type = 'button';
+            button.dataset[action] = '';
+            button.textContent = text;
+            actions.append(button);
+        });
+        item.append(actions);
+        return item;
+    };
+
+    const openConnectionComposer = (sourceId = '', connection = null, detailUrl = null) => {
+        referenceComposer.hidden = true;
+        connectionForm.reset();
+        editingConnectionUrl = detailUrl;
+        connectionHeading.textContent = connection ? 'Edit connection' : 'Connect references';
+        connectionSubmit.textContent = connection ? 'Save changes' : 'Save connection';
+        connectionSource.disabled = Boolean(connection);
+        connectionTarget.disabled = Boolean(connection);
+        connectionError.hidden = true;
+        if (connection) {
+            connectionSource.value = String(connection.source.id);
+            connectionTarget.value = String(connection.target.id);
+            connectionType.value = connection.relationship_type;
+            connectionLabel.value = connection.label;
+            connectionExplanation.value = connection.explanation;
+        } else {
+            connectionType.value = 'related_to';
+            connectionSource.value = sourceId ? String(sourceId) : '';
+        }
+        connectionComposer.hidden = false;
+        connectionDetails.open = true;
+        if (connection || sourceId) {
+            connectionTarget.focus();
+        } else {
+            connectionSource.focus();
+        }
+    };
+
+    const closeConnectionComposer = () => {
+        connectionComposer.hidden = true;
+        connectionError.hidden = true;
+        editingConnectionUrl = null;
+        connectionSource.disabled = false;
+        connectionTarget.disabled = false;
+    };
+
+    const showConnectionError = (message) => {
+        connectionComposer.hidden = false;
+        connectionError.textContent = message;
+        connectionError.hidden = false;
+    };
+
+    referenceList.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-start-connection]');
+        if (button) openConnectionComposer(button.dataset.referenceId);
+    });
+
+    connectionSource.addEventListener('change', () => {
+        Array.from(connectionTarget.options).forEach((option) => {
+            option.disabled = Boolean(option.value && option.value === connectionSource.value);
+        });
+        if (connectionTarget.value === connectionSource.value) connectionTarget.value = '';
+    });
+
+    cancelConnectionButton.addEventListener('click', closeConnectionComposer);
+
+    connectionForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        connectionSubmit.disabled = true;
+        connectionError.hidden = true;
+        const isEditing = Boolean(editingConnectionUrl);
+        const payload = {
+            relationship_type: connectionType.value,
+            label: connectionLabel.value,
+            explanation: connectionExplanation.value,
+        };
+        if (!isEditing) {
+            payload.source_reference_id = Number(connectionSource.value);
+            payload.target_reference_id = Number(connectionTarget.value);
+        }
+        try {
+            const response = await fetch(
+                editingConnectionUrl || reader.dataset.connectionCreateUrl,
+                {
+                    method: isEditing ? 'PATCH' : 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': readCsrfToken(),
+                    },
+                    body: JSON.stringify(payload),
+                },
+            );
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || 'Could not save this connection.');
+            const updatedItem = renderConnection(result.connection);
+            const existingItem = Array.from(connectionList.children).find(
+                (item) => item.dataset.detailUrl === result.connection.detail_url,
+            );
+            if (existingItem) {
+                existingItem.replaceWith(updatedItem);
+            } else {
+                connectionList.prepend(updatedItem);
+            }
+            updateConnectionCount();
+            connectionDetails.open = true;
+            notifyWorkspaceConnection('upsert', result.connection);
+            referenceNotice.textContent = isEditing ? 'Connection updated.' : 'Connection saved.';
+            referenceNotice.hidden = false;
+            closeConnectionComposer();
+        } catch (error) {
+            showConnectionError(error.message || 'Could not save this connection.');
+        } finally {
+            connectionSubmit.disabled = false;
+        }
+    });
+
+    connectionList.addEventListener('click', async (event) => {
+        const editButton = event.target.closest('[data-edit-connection]');
+        const deleteButton = event.target.closest('[data-delete-connection]');
+        if (!editButton && !deleteButton) return;
+        const item = event.target.closest('[data-connection-item]');
+        if (!item) return;
+        if (editButton) {
+            try {
+                const response = await fetch(item.dataset.detailUrl, {
+                    credentials: 'same-origin',
+                    headers: {'Accept': 'application/json'},
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error || 'Could not load this connection.');
+                openConnectionComposer('', result.connection, item.dataset.detailUrl);
+            } catch (error) {
+                showConnectionError(error.message || 'Could not load this connection.');
+            }
+            return;
+        }
+        if (!window.confirm('Delete this connection? Its references and documents will remain.')) return;
+        deleteButton.disabled = true;
+        try {
+            const response = await fetch(item.dataset.detailUrl, {
+                method: 'DELETE',
+                credentials: 'same-origin',
+                headers: {'X-CSRFToken': readCsrfToken()},
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || 'Could not delete this connection.');
+            item.remove();
+            updateConnectionCount();
+            notifyWorkspaceConnection('delete', Number(item.dataset.connectionId));
+            referenceNotice.textContent = 'Connection deleted.';
+            referenceNotice.hidden = false;
+        } catch (error) {
+            showConnectionError(error.message || 'Could not delete this connection.');
+        } finally {
+            deleteButton.disabled = false;
+        }
+    });
 
     referenceForm.addEventListener('submit', async (event) => {
         event.preventDefault();

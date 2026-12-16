@@ -7,7 +7,8 @@
 {% block content %}
 <section class="pdf-reader" data-pdf-reader
          data-pdf-url="{% url 'documents:file' library_id=library.pk document_id=document.pk %}"
-         data-reference-save-url="{{ reference_save_url }}"
+         data-reference-save-url="{{ reference_save_url }}{% if embedded %}?embed=1&amp;workspace=1{% endif %}"
+         data-connection-create-url="{{ connection_create_url }}{% if embedded %}?embed=1&amp;workspace=1{% endif %}"
          data-pdf-name="{{ document.title }}"
          data-embedded-reader="{{ embedded|yesno:'true,false' }}">
     <header class="reader-header">
@@ -87,16 +88,128 @@
         <ol class="reader-reference-list" data-reference-list>
             {% for reference in references %}
                 <li class="reader-reference-item">
-                    <a href="{% url 'documents:reference-reader' library_id=library.pk document_id=document.pk reference_id=reference.pk %}">
+                    <a href="{% url 'documents:reference-reader' library_id=library.pk document_id=document.pk reference_id=reference.pk %}{% if embedded %}?embed=1&amp;workspace=1{% endif %}">
                         <span class="reader-reference-item-title">{{ reference.display_title }}</span>
                         <span class="reader-reference-item-meta">{{ reference.get_kind_display }} · page {{ reference.page_number }}</span>
                         {% if reference.selected_text %}<span class="reader-reference-excerpt">{{ reference.selected_text }}</span>{% endif %}
                     </a>
                     {% if reference.is_stale %}<span class="reader-reference-stale">PDF replaced · check reference</span>{% endif %}
+                    <button class="reader-reference-connect" type="button"
+                            data-start-connection data-reference-id="{{ reference.pk }}">
+                        Connect
+                    </button>
                 </li>
             {% endfor %}
         </ol>
     </details>
+
+    <details class="reader-references reader-connections" data-connections>
+        <summary>Project connections <span data-connection-count>{{ connections|length }}</span></summary>
+        <p class="reader-references-empty" data-connection-empty {% if connections %}hidden{% endif %}>
+            Connect two saved references to record how ideas in this project relate.
+        </p>
+        <ol class="reader-connection-list" data-connection-list>
+            {% for connection in connections %}
+                <li class="reader-connection-item"
+                    data-connection-item
+                    data-connection-id="{{ connection.pk }}"
+                    data-detail-url="{{ connection.detail_url }}">
+                    <div class="reader-connection-heading">
+                        <strong>{{ connection.get_relationship_type_display }}</strong>
+                        {% if connection.label %}<span>{{ connection.label }}</span>{% endif %}
+                    </div>
+                    <div class="reader-connection-endpoints">
+                        <a href="{{ connection.source_url }}">
+                            {{ connection.source_reference.document.title }} · p. {{ connection.source_reference.page_number }} · {{ connection.source_reference.display_title }}
+                        </a>
+                        <span aria-label="{% if connection.is_directional %}to{% else %}and{% endif %}">{% if connection.is_directional %}→{% else %}↔{% endif %}</span>
+                        <a href="{{ connection.target_url }}">
+                            {{ connection.target_reference.document.title }} · p. {{ connection.target_reference.page_number }} · {{ connection.target_reference.display_title }}
+                        </a>
+                    </div>
+                    {% if connection.explanation %}<p class="reader-connection-explanation">{{ connection.explanation }}</p>{% endif %}
+                    <p class="reader-connection-meta">
+                        Created {{ connection.created_at|date:"M j, Y, H:i" }}
+                        {% if connection.created_by %}by {{ connection.created_by }}{% endif %}
+                    </p>
+                    <details class="reader-connection-excerpts">
+                        <summary>Reference excerpts</summary>
+                        {% if connection.source_reference.selected_text %}
+                            <blockquote>{{ connection.source_reference.selected_text }}</blockquote>
+                        {% else %}
+                            <p>Source is a page reference.</p>
+                        {% endif %}
+                        {% if connection.target_reference.selected_text %}
+                            <blockquote>{{ connection.target_reference.selected_text }}</blockquote>
+                        {% else %}
+                            <p>Target is a page reference.</p>
+                        {% endif %}
+                        {% if connection.source_reference.is_stale or connection.target_reference.is_stale %}
+                            <p class="reader-reference-stale">A PDF was replaced; review the saved reference before relying on its location.</p>
+                        {% endif %}
+                    </details>
+                    <div class="reader-connection-actions">
+                        <button class="reader-control" type="button" data-edit-connection>Edit</button>
+                        <button class="reader-control" type="button" data-delete-connection>Delete</button>
+                    </div>
+                </li>
+            {% endfor %}
+        </ol>
+    </details>
+
+    <section class="reader-reference-composer reader-connection-composer"
+             data-connection-composer hidden aria-labelledby="connection-composer-heading">
+        <form data-connection-form>
+            {% csrf_token %}
+            <div class="reader-reference-composer-copy">
+                <p class="eyebrow" id="connection-composer-heading" data-connection-heading>Connect references</p>
+                <p>Choose two saved references and describe their relationship.</p>
+            </div>
+            <label for="connection-source">Source reference
+                <select id="connection-source" data-connection-source required>
+                    <option value="">Choose a source</option>
+                    {% for reference in project_references %}
+                        <option value="{{ reference.pk }}">
+                            {{ reference.document.title }} · {{ reference.display_title }} · p. {{ reference.page_number }}{% if reference.is_stale %} · PDF replaced{% endif %}
+                        </option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label for="connection-target">Target reference
+                <select id="connection-target" data-connection-target required>
+                    <option value="">Choose a target</option>
+                    {% for reference in project_references %}
+                        <option value="{{ reference.pk }}">
+                            {{ reference.document.title }} · {{ reference.display_title }} · p. {{ reference.page_number }}{% if reference.is_stale %} · PDF replaced{% endif %}
+                        </option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label for="connection-type">Relationship
+                <select id="connection-type" data-connection-type required>
+                    {% for value, label in connection_types %}
+                        <option value="{{ value }}">{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label for="connection-label">Title <span>(optional)</span>
+                <input id="connection-label" name="label" type="text" maxlength="255"
+                       placeholder="Add a short title" data-connection-label>
+            </label>
+            <label class="reader-connection-explanation-field" for="connection-explanation">Explanation <span>(optional)</span>
+                <textarea id="connection-explanation" name="explanation" maxlength="5000"
+                          rows="3" placeholder="Why are these references connected?"
+                          data-connection-explanation></textarea>
+            </label>
+            <p class="reader-reference-error" data-connection-error role="alert" hidden></p>
+            <div class="reader-reference-actions">
+                <button class="reader-control reader-reference-submit" type="submit" data-connection-submit>
+                    Save connection
+                </button>
+                <button class="reader-control" type="button" data-cancel-connection>Cancel</button>
+            </div>
+        </form>
+    </section>
 
     <div class="reader-reference-notice" data-reference-notice role="status" hidden></div>
     <p class="reader-status" data-reader-status role="status" aria-live="polite">Loading PDF…</p>

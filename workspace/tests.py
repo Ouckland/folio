@@ -1,13 +1,13 @@
 import json
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.urls import reverse
 
-from documents.models import Document
+from documents.models import Document, DocumentReference
 from libraries.models import Library
 
-from .models import CanvasItem, WorkspaceState
+from .models import CanvasConnection, CanvasItem, WorkspaceState
 
 
 class WorkspaceTests(TestCase):
@@ -30,6 +30,31 @@ class WorkspaceTests(TestCase):
         self.client.force_login(self.owner)
         self.state_url = reverse('workspace:state', kwargs={'pk': self.library.pk})
 
+    def create_reference(self, document=None, kind=DocumentReference.Kind.PAGE):
+        document = document or self.document
+        return DocumentReference.objects.create(
+            document=document,
+            created_by=self.owner,
+            kind=kind,
+            page_number=1,
+            selected_text='A useful passage' if kind == DocumentReference.Kind.PASSAGE else '',
+        )
+
+    def post_connection(self, source, target, relationship_type='related_to', **values):
+        payload = {
+            'source_reference_id': source.pk,
+            'target_reference_id': target.pk,
+            'relationship_type': relationship_type,
+            'label': '',
+            'explanation': '',
+        }
+        payload.update(values)
+        return self.client.post(
+            reverse('workspace:connection-create', kwargs={'pk': self.library.pk}),
+            data=json.dumps(payload),
+            content_type='application/json',
+        )
+
     def test_library_detail_opens_spatial_workspace_and_initializes_objects(self):
         response = self.client.get(
             reverse('libraries:detail', kwargs={'pk': self.library.pk})
@@ -44,6 +69,54 @@ class WorkspaceTests(TestCase):
             document=self.document,
         ).exists())
         self.assertTrue(WorkspaceState.objects.filter(library=self.library).exists())
+
+    def test_workspace_serializes_project_connections_with_canvas_endpoints(self):
+        second_document = Document.objects.create(
+            library=self.library,
+            title='Second paper',
+            original_filename='second.pdf',
+            file_size=128,
+            page_count=2,
+        )
+        source = self.create_reference(kind=DocumentReference.Kind.PASSAGE)
+        target = self.create_reference(
+            second_document,
+            kind=DocumentReference.Kind.PAGE,
+        )
+        created = self.post_connection(
+            source,
+            target,
+            relationship_type=CanvasConnection.RelationshipType.EXPLAINS,
+        )
+        self.assertEqual(created.status_code, 201)
+        second_created = self.post_connection(
+            source,
+            target,
+            relationship_type=CanvasConnection.RelationshipType.CAUSES,
+        )
+        self.assertEqual(second_created.status_code, 201)
+
+        response = self.client.get(
+            reverse('libraries:detail', kwargs={'pk': self.library.pk})
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context['canvas_connections']), 2)
+        connection = next(
+            item for item in response.context['canvas_connections']
+            if item['relationship_type'] == 'explains'
+        )
+        self.assertEqual(connection['relationship_type'], 'explains')
+        self.assertEqual(connection['source']['id'], source.pk)
+        self.assertEqual(connection['target']['id'], target.pk)
+        self.assertEqual(
+            connection['source_item_id'],
+            CanvasItem.objects.get(document=self.document).pk,
+        )
+        self.assertEqual(
+            connection['target_item_id'],
+            CanvasItem.objects.get(document=second_document).pk,
+        )
 
     def test_new_canvas_documents_receive_spread_out_positions(self):
         second_document = Document.objects.create(
@@ -151,3 +224,343 @@ class WorkspaceTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 302)
+
+    def test_reference_connection_creation_detail_update_and_delete(self):
+        second_document = Document.objects.create(
+            library=self.library,
+            title='Second paper',
+            original_filename='second.pdf',
+            file_size=128,
+            page_count=2,
+        )
+        source = self.create_reference(kind=DocumentReference.Kind.PASSAGE)
+        target = self.create_reference(
+            second_document,
+            kind=DocumentReference.Kind.PAGE,
+        )
+
+        created = self.post_connection(
+            source,
+            target,
+            relationship_type=CanvasConnection.RelationshipType.EXPLAINS,
+            label='Key evidence',
+            explanation='The passage explains the page reference.',
+        )
+
+        self.assertEqual(created.status_code, 201)
+        result = created.json()['connection']
+        self.assertEqual(result['relationship_type'], 'explains')
+        self.assertEqual(result['label'], 'Key evidence')
+        self.assertEqual(result['explanation'], 'The passage explains the page reference.')
+        self.assertTrue(result['is_directional'])
+        self.assertEqual(result['source']['id'], source.pk)
+        self.assertEqual(result['target']['id'], target.pk)
+        self.assertEqual(result['source']['document_title'], self.document.title)
+
+        connection = CanvasConnection.objects.get(pk=result['id'])
+        detail_url = reverse(
+            'workspace:connection-detail',
+            kwargs={'pk': self.library.pk, 'connection_id': connection.pk},
+        )
+        detail = self.client.get(detail_url)
+        self.assertEqual(detail.status_code, 200)
+        self.assertEqual(detail.json()['connection']['source']['url'], result['source']['url'])
+
+        updated = self.client.patch(
+            detail_url,
+            data=json.dumps({
+                'relationship_type': 'depends_on',
+                'label': 'Updated label',
+                'explanation': 'Updated explanation',
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(updated.json()['connection']['relationship_type'], 'depends_on')
+        self.assertEqual(updated.json()['connection']['label'], 'Updated label')
+        self.assertEqual(updated.json()['connection']['explanation'], 'Updated explanation')
+
+        deleted = self.client.delete(detail_url)
+        self.assertEqual(deleted.status_code, 200)
+        self.assertTrue(deleted.json()['deleted'])
+        self.assertFalse(CanvasConnection.objects.filter(pk=connection.pk).exists())
+        self.assertTrue(DocumentReference.objects.filter(pk=source.pk).exists())
+        self.assertTrue(DocumentReference.objects.filter(pk=target.pk).exists())
+        self.assertTrue(Document.objects.filter(pk=second_document.pk).exists())
+
+    def test_connections_support_page_passage_and_mixed_reference_pairs(self):
+        second_document = Document.objects.create(
+            library=self.library,
+            title='Second paper',
+            original_filename='second.pdf',
+            file_size=128,
+            page_count=2,
+        )
+        page_one = self.create_reference()
+        page_two = self.create_reference(second_document)
+        passage_one = self.create_reference(kind=DocumentReference.Kind.PASSAGE)
+        passage_two = self.create_reference(
+            second_document,
+            kind=DocumentReference.Kind.PASSAGE,
+        )
+
+        page_pair = self.post_connection(page_one, page_two)
+        passage_pair = self.post_connection(
+            passage_one,
+            passage_two,
+            relationship_type='explains',
+        )
+        mixed_pair = self.post_connection(
+            page_one,
+            passage_two,
+            relationship_type='example_of',
+        )
+
+        self.assertEqual(page_pair.status_code, 201)
+        self.assertEqual(passage_pair.status_code, 201)
+        self.assertEqual(mixed_pair.status_code, 201)
+
+    def test_rejects_unknown_relationship_types(self):
+        source = self.create_reference()
+        target = self.create_reference()
+
+        response = self.post_connection(
+            source,
+            target,
+            relationship_type='invented_type',
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(CanvasConnection.objects.exists())
+
+    def test_rejects_unexpected_connection_payload_fields(self):
+        source = self.create_reference()
+        target = self.create_reference()
+
+        response = self.post_connection(source, target, library_id=self.library.pk)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(CanvasConnection.objects.exists())
+
+    def test_reader_lists_project_connections_and_edit_actions(self):
+        second_document = Document.objects.create(
+            library=self.library,
+            title='Second paper',
+            original_filename='second.pdf',
+            file_size=128,
+            page_count=2,
+        )
+        source = self.create_reference()
+        target = self.create_reference(second_document)
+        created = self.post_connection(
+            source,
+            target,
+            relationship_type='explains',
+            label='Evidence',
+            explanation='The source provides context.',
+        )
+        self.assertEqual(created.status_code, 201)
+
+        response = self.client.get(reverse(
+            'documents:reader',
+            kwargs={'library_id': self.library.pk, 'document_id': self.document.pk},
+        ))
+
+        self.assertContains(response, 'Project connections')
+        self.assertContains(response, 'Second paper')
+        self.assertContains(response, 'The source provides context.')
+        self.assertContains(response, 'data-edit-connection')
+        self.assertContains(response, 'data-delete-connection')
+        self.assertContains(response, 'Reference excerpts')
+        self.assertContains(response, 'Created')
+        self.assertContains(response, 'data-connection-create-url')
+
+        embedded_response = self.client.get(
+            reverse(
+                'documents:reader',
+                kwargs={
+                    'library_id': self.library.pk,
+                    'document_id': self.document.pk,
+                },
+            ),
+            {'embed': '1', 'workspace': '1'},
+        )
+        self.assertEqual(embedded_response['X-Frame-Options'], 'SAMEORIGIN')
+        self.assertContains(embedded_response, '?embed=1&amp;workspace=1')
+        connection_id = created.json()['connection']['id']
+        expected_detail_url = (
+            f'data-detail-url="/libraries/{self.library.pk}/connections/'
+            f'{connection_id}/?embed=1&amp;workspace=1"'
+        )
+        self.assertContains(
+            embedded_response,
+            expected_detail_url,
+        )
+
+    def test_symmetric_connections_normalize_endpoints_and_allow_distinct_types(self):
+        source = self.create_reference()
+        target = self.create_reference()
+        created = self.post_connection(
+            source,
+            target,
+            relationship_type=CanvasConnection.RelationshipType.RELATED_TO,
+        )
+        self.assertEqual(created.status_code, 201)
+        connection = CanvasConnection.objects.get(pk=created.json()['connection']['id'])
+        self.assertFalse(connection.is_directional)
+        self.assertLess(connection.source_reference_id, connection.target_reference_id)
+
+        reversed_duplicate = self.post_connection(
+            target,
+            source,
+            relationship_type=CanvasConnection.RelationshipType.RELATED_TO,
+        )
+        self.assertEqual(reversed_duplicate.status_code, 409)
+
+        distinct_type = self.post_connection(
+            target,
+            source,
+            relationship_type=CanvasConnection.RelationshipType.CONTRADICTS,
+        )
+        self.assertEqual(distinct_type.status_code, 201)
+        self.assertEqual(CanvasConnection.objects.filter(
+            source_reference__isnull=False,
+        ).count(), 2)
+
+    def test_rejects_self_and_cross_project_reference_connections(self):
+        source = self.create_reference()
+        self_reference = self.post_connection(source, source)
+        self.assertEqual(self_reference.status_code, 400)
+
+        other_library = Library.objects.create(
+            owner=self.owner,
+            name='Another project',
+            description='',
+        )
+        other_document = Document.objects.create(
+            library=other_library,
+            title='Private paper',
+            original_filename='private.pdf',
+            file_size=128,
+            page_count=1,
+        )
+        foreign_reference = self.create_reference(other_document)
+        cross_project = self.post_connection(source, foreign_reference)
+        self.assertEqual(cross_project.status_code, 400)
+        self.assertEqual(CanvasConnection.objects.count(), 0)
+
+    def test_other_users_cannot_access_or_create_project_connections(self):
+        source = self.create_reference()
+        target = self.create_reference()
+        created = self.post_connection(source, target)
+        connection_id = created.json()['connection']['id']
+        detail_url = reverse(
+            'workspace:connection-detail',
+            kwargs={'pk': self.library.pk, 'connection_id': connection_id},
+        )
+
+        other_library = Library.objects.create(
+            owner=self.other_user,
+            name='Other user project',
+            description='',
+        )
+        other_document = Document.objects.create(
+            library=other_library,
+            title='Other user paper',
+            original_filename='other.pdf',
+            file_size=128,
+            page_count=1,
+        )
+        other_reference = DocumentReference.objects.create(
+            document=other_document,
+            created_by=self.other_user,
+            kind=DocumentReference.Kind.PAGE,
+            page_number=1,
+        )
+        self.client.force_login(self.other_user)
+
+        read = self.client.get(detail_url)
+        update = self.client.patch(
+            detail_url,
+            data=json.dumps({
+                'relationship_type': 'explains',
+                'label': '',
+                'explanation': '',
+            }),
+            content_type='application/json',
+        )
+        delete = self.client.delete(detail_url)
+        create = self.client.post(
+            reverse('workspace:connection-create', kwargs={'pk': self.library.pk}),
+            data=json.dumps({
+                'source_reference_id': other_reference.pk,
+                'target_reference_id': other_reference.pk + 1,
+                'relationship_type': 'related_to',
+                'label': '',
+                'explanation': '',
+            }),
+            content_type='application/json',
+        )
+
+        self.assertEqual(read.status_code, 404)
+        self.assertEqual(update.status_code, 404)
+        self.assertEqual(delete.status_code, 404)
+        self.assertEqual(create.status_code, 404)
+        self.assertTrue(CanvasConnection.objects.filter(pk=connection_id).exists())
+
+    def test_deleting_a_reference_cascades_its_connection_only(self):
+        source = self.create_reference()
+        target = self.create_reference()
+        response = self.post_connection(source, target)
+        connection_id = response.json()['connection']['id']
+
+        source.delete()
+
+        self.assertFalse(CanvasConnection.objects.filter(pk=connection_id).exists())
+        self.assertTrue(DocumentReference.objects.filter(pk=target.pk).exists())
+        self.assertTrue(Document.objects.filter(pk=self.document.pk).exists())
+
+    def test_existing_canvas_item_connections_remain_supported(self):
+        source = CanvasItem.objects.create(library=self.library, document=self.document)
+        target = CanvasItem.objects.create(library=self.library, object_type=CanvasItem.ObjectType.NOTE)
+
+        connection = CanvasConnection.objects.create(
+            library=self.library,
+            source_item=source,
+            target_item=target,
+            label='Visual relation',
+        )
+
+        self.assertIsNone(connection.source_reference_id)
+        self.assertEqual(connection.relationship_type, '')
+        self.assertEqual(connection.label, 'Visual relation')
+
+    def test_connection_creation_requires_csrf_token(self):
+        source = self.create_reference()
+        target = self.create_reference()
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.owner)
+        csrf_client.get(reverse(
+            'documents:reader',
+            kwargs={'library_id': self.library.pk, 'document_id': self.document.pk},
+        ))
+        csrf_token = csrf_client.cookies['csrftoken'].value
+        url = reverse('workspace:connection-create', kwargs={'pk': self.library.pk})
+        payload = json.dumps({
+            'source_reference_id': source.pk,
+            'target_reference_id': target.pk,
+            'relationship_type': 'related_to',
+            'label': '',
+            'explanation': '',
+        })
+
+        rejected = csrf_client.post(url, data=payload, content_type='application/json')
+        accepted = csrf_client.post(
+            url,
+            data=payload,
+            content_type='application/json',
+            HTTP_X_CSRFTOKEN=csrf_token,
+        )
+
+        self.assertEqual(rejected.status_code, 403)
+        self.assertEqual(accepted.status_code, 201)

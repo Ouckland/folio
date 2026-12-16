@@ -143,6 +143,14 @@ In the PDF reader, save a reference to the current page or select text to save a
 
 References inherit ownership from their document and are available only through authenticated, ownership-checked routes. Replacing a PDF marks its existing references as needing review and preserves their excerpts; deleting the document removes its references. This phase adds no environment variables or frontend dependencies.
 
+### Phase 4B — Manual knowledge connections
+
+Connect saved page and passage references within a project using Related to, Explains, Contradicts, Depends on, Example of, Extends, or Causes. Symmetric relationships are normalized to prevent reversed duplicates; other types preserve source-to-target direction. Users can add an optional title and explanation, inspect or edit the connection, delete it without deleting its references, and navigate to either source from the PDF reader. The reader workflow is also available when opened as a workspace overlay. Project ownership and CSRF protection are enforced server-side. This phase adds no frontend dependencies or environment variables and does not generate AI relationships.
+
+### Phase 4C — Visual knowledge connections
+
+Saved reference relationships appear as selectable, labeled SVG connectors between their documents on the spatial canvas. Connectors track document movement and the persisted camera view without storing duplicate line coordinates. The workspace inspector shows both reference locations, passage excerpts, stale-PDF warnings, relationship details, and navigation actions; selected documents also list their connected references. Create and edit workflows remain in the embedded PDF reader, which synchronizes changes to the canvas without a reload. No frontend dependencies or environment variables are added.
+
 ### Tests
 
 ```powershell

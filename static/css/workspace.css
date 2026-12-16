@@ -128,8 +128,59 @@ body[data-theme="dark"] .canvas-atmosphere {
     mask-image: radial-gradient(ellipse at center, #000 12%, transparent 88%);
     pointer-events: none;
 }
-.konva-host { position: absolute; inset: 0; outline: none; }
+.konva-host { position: absolute; z-index: 1; inset: 0; outline: none; }
 .konva-host canvas { display: block; }
+.canvas-connections {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+}
+.canvas-connections marker path { fill: var(--workspace-muted); }
+.canvas-connection { pointer-events: visiblePainted; cursor: pointer; }
+.canvas-connection-line {
+    fill: none;
+    stroke: var(--workspace-muted);
+    stroke-width: 1.5;
+    opacity: .68;
+    vector-effect: non-scaling-stroke;
+    transition: stroke .16s, stroke-width .16s, opacity .16s;
+}
+.canvas-connection-hit {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 18;
+    pointer-events: stroke;
+    vector-effect: non-scaling-stroke;
+}
+.canvas-connection-label {
+    fill: var(--workspace-muted);
+    stroke: var(--workspace-panel-solid);
+    stroke-width: 5px;
+    stroke-linejoin: round;
+    paint-order: stroke;
+    font: 9px var(--font-label);
+    letter-spacing: .04em;
+    pointer-events: none;
+}
+.relationship-contradicts .canvas-connection-line { stroke-dasharray: 6 5; }
+.relationship-depends .canvas-connection-line { stroke-dasharray: 2 4; }
+.relationship-example .canvas-connection-line { stroke-dasharray: 9 5; }
+.relationship-extends .canvas-connection-line { stroke-dasharray: 10 4 2 4; }
+.canvas-connection:hover .canvas-connection-line,
+.canvas-connection:focus-visible .canvas-connection-line,
+.canvas-connection.is-selected .canvas-connection-line {
+    stroke: var(--workspace-accent);
+    stroke-width: 2.5;
+    opacity: 1;
+}
+.canvas-connection:hover .canvas-connection-label,
+.canvas-connection:focus-visible .canvas-connection-label,
+.canvas-connection.is-selected .canvas-connection-label { fill: var(--workspace-accent); }
+.canvas-connection:focus-visible { outline: none; }
 .canvas-coordinate {
     position: absolute;
     top: 20px;
@@ -226,6 +277,8 @@ body[data-theme="dark"] .canvas-atmosphere {
     top: 86px;
     right: 22px;
     width: min(310px, calc(100vw - 32px));
+    max-height: calc(100% - 110px);
+    overflow: auto;
     padding: 23px;
     border: 1px solid var(--workspace-line);
     background: var(--workspace-panel);
@@ -240,6 +293,24 @@ body[data-theme="dark"] .canvas-atmosphere {
 .inspector-filename { overflow-wrap: anywhere; margin: 7px 0 18px; color: var(--workspace-muted); font-size: 10px; }
 .inspector-metadata { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; padding: 14px 0; border-top: 1px solid var(--workspace-line); border-bottom: 1px solid var(--workspace-line); color: var(--workspace-muted); font-size: 10px; }
 .inspector-metadata b { color: var(--workspace-ink); }
+.inspector-connected-references { padding: 16px 0 0; }
+.inspector-connected-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.inspector-connected-heading h3 { margin: 0; color: var(--workspace-ink); font: 600 11px var(--font-body); }
+.inspector-connected-heading > span { color: var(--workspace-muted); font: 9px var(--font-label); }
+.inspector-connected-empty { margin: 9px 0 0; color: var(--workspace-muted); font-size: 10px; line-height: 1.5; }
+.inspector-connected-list { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.inspector-connected-list li { display: grid; gap: 5px; }
+.inspector-connected-list button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--workspace-accent);
+    font: 600 10px/1.45 var(--font-body);
+    text-align: left;
+    cursor: pointer;
+}
+.inspector-connected-list button:hover { text-decoration: underline; }
+.inspector-connected-list li > span { overflow: hidden; color: var(--workspace-muted); font-size: 9px; line-height: 1.45; text-overflow: ellipsis; }
 .inspector-actions { display: grid; gap: 12px; padding-top: 17px; }
 .inspector-primary {
     display: flex;
@@ -255,9 +326,25 @@ body[data-theme="dark"] .canvas-atmosphere {
     transition: transform .18s, box-shadow .18s;
 }
 .inspector-primary:hover { transform: translateY(-2px); box-shadow: 0 9px 24px rgba(0,0,0,.22); }
-.inspector-actions > a, .inspector-delete { justify-self: start; padding: 0; border: 0; background: none; color: var(--workspace-muted); font: 600 10px var(--font-body); cursor: pointer; }
-.inspector-actions > a:hover { color: var(--workspace-accent); }
+.inspector-actions > a, .inspector-delete, .inspector-connect { justify-self: start; padding: 0; border: 0; background: none; color: var(--workspace-muted); font: 600 10px var(--font-body); cursor: pointer; }
+.inspector-actions > a:hover, .inspector-connect:hover { color: var(--workspace-accent); }
 .inspector-delete:hover { color: var(--error-ink); }
+.inspector-connection-details[hidden], [data-inspector-document-content][hidden] { display: none; }
+.connection-inspector-type { margin: 0 0 8px; color: var(--workspace-accent); font: 9px var(--font-label); text-transform: uppercase; }
+.connection-inspector-explanation { margin: 10px 0 16px; color: var(--workspace-muted); font-size: 11px; line-height: 1.55; }
+.connection-inspector-endpoint { display: grid; gap: 5px; padding: 12px 0; border-top: 1px solid var(--workspace-line); }
+.connection-inspector-endpoint > span:first-child { color: var(--workspace-accent); font: 9px var(--font-label); text-transform: uppercase; }
+.connection-inspector-endpoint strong { overflow-wrap: anywhere; color: var(--workspace-ink); font-size: 11px; }
+.connection-inspector-endpoint > span:not(:first-child) { color: var(--workspace-muted); font-size: 10px; line-height: 1.4; }
+.connection-inspector-endpoint blockquote { max-height: 100px; overflow: auto; margin: 4px 0; padding-left: 9px; border-left: 1px solid var(--workspace-line); color: var(--workspace-muted); font-size: 10px; line-height: 1.5; }
+.connection-inspector-endpoint button { justify-self: start; padding: 3px 0; border: 0; background: none; color: var(--workspace-accent); font: 600 10px var(--font-body); cursor: pointer; }
+.connection-inspector-created { color: var(--workspace-muted); font-size: 9px; }
+.inspector-close:focus-visible, .inspector-primary:focus-visible, .inspector-delete:focus-visible,
+.inspector-connect:focus-visible, .inspector-connected-list button:focus-visible,
+.connection-inspector-endpoint button:focus-visible {
+    outline: 2px solid var(--workspace-accent);
+    outline-offset: 3px;
+}
 .workspace-save-status {
     position: absolute;
     right: 22px;
@@ -334,7 +421,7 @@ body[data-theme="dark"] .canvas-atmosphere {
     .canvas-action-rail button, .canvas-add-document { min-width: 32px; padding: 0 7px; font-size: 10px; }
     .canvas-rail-divider { margin: 0 2px; }
     .selection-rail { top: 94px; gap: 12px; white-space: nowrap; }
-    .document-inspector { top: auto; right: 10px; bottom: 54px; left: 10px; width: auto; padding: 17px; }
+    .document-inspector { top: auto; right: 10px; bottom: 54px; left: 10px; width: auto; max-height: calc(100% - 112px); padding: 17px; }
     .document-inspector h2 { max-width: calc(100% - 32px); font-size: 22px; }
     .inspector-kicker { margin-bottom: 8px; }
     .inspector-filename { margin-bottom: 10px; }

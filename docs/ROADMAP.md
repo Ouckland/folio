@@ -92,9 +92,9 @@ Folio is initially being developed as a personal-use product, with the architect
 
 ---
 
-## Phase 4 — AI Learning and Cross-Document Intelligence
+## Phase 4 — Knowledge Foundations and Visualization
 
-**Objective:** Enable contextual AI understanding of learning materials.
+**Objective:** Let users preserve, connect, and visually explore source-grounded knowledge across their project documents.
 
 ### Phase 4A — Page and Passage References
 
@@ -115,11 +115,48 @@ Folio is initially being developed as a personal-use product, with the architect
 
 **Status:** Implemented; automated coverage and final browser verification are tracked in `docs/IMPLEMENTATION.md`.
 
-### Phase 4B — AI Learning and Cross-Document Intelligence
+### Phase 4B — Manual Knowledge Connections
 
-Phase 4B begins only after the reference foundation is reliable. It must build on saved document/page references rather than introduce a competing source-location system.
+Build directly on the Phase 4A reference foundation. Connections are user-authored; do not generate AI relationships in this phase.
 
-### Planned work
+#### Planned work
+- Connect page and passage references within the same project.
+- Support related to, explains, contradicts, depends on, example of, extends, and causes relationships.
+- Define symmetric versus directional types and prevent duplicate relationships.
+- Let users add optional labels and explanations, inspect details, edit, delete, and navigate to either reference.
+- Enforce project ownership, endpoint integrity, and graceful behavior when references are deleted or PDFs are replaced.
+- Provide connection creation and management from the PDF reader, including when opened from the workspace.
+
+#### Completion criteria
+- Users can create, inspect, edit, delete, and navigate connections between page and passage references.
+- Cross-project and cross-user relationships are rejected.
+- Removing a connection preserves its documents and references.
+
+**Status:** Implemented; automated coverage is tracked in `docs/IMPLEMENTATION.md`.
+
+### Phase 4C — Visual Knowledge Connections
+
+**Objective:** Show and manage Phase 4B reference relationships directly on each project's spatial canvas.
+
+#### Planned work
+- Draw reference connections in an SVG overlay above the existing Konva document workspace.
+- Keep lines aligned during document movement, camera pan/zoom, workspace restoration, and resize without persisting redundant connector geometry.
+- Use relationship labels, directional arrows, line patterns, and selection state to make relationship types discoverable in both themes.
+- Let users select a connector, inspect both reference endpoints and excerpts, and navigate to either source.
+- Show connected references from a selected document.
+- Reuse the embedded reader and Phase 4B APIs for creating/editing relationships; synchronize changes back to the canvas without reloading it.
+
+#### Completion criteria
+- Saved connections are visible and selectable on the project canvas.
+- Connectors remain aligned as documents and the camera move.
+- Users can inspect and navigate both references and update or delete connections.
+- Reader changes update the canvas, and desktop/mobile and dark/light themes remain usable.
+
+**Status:** In progress; see `docs/IMPLEMENTATION.md` for verification.
+
+### Phase 4D — AI Learning and Cross-Document Intelligence
+
+#### Planned work
 - Extract PDF text page by page.
 - Preserve document and page references.
 - Implement document-level AI chat.
@@ -138,14 +175,11 @@ Phase 4B begins only after the reference foundation is reliable. It must build o
 
 ---
 
-## Phase 5 — Knowledge Connections and Polish
+## Phase 5 — Product Polish and Extended Canvas Tools
 
-**Objective:** Turn useful discoveries into persistent knowledge connections.
+**Objective:** Refine Folio's knowledge workspace and add carefully scoped canvas tools after the reference-connection foundation is verified.
 
 ### Planned work
-- Save AI-generated explanations and relationships.
-- Display page-level connections on the canvas.
-- Allow users to revisit saved connections.
 - Improve annotations and notes where needed.
 - Improve loading states and error handling.
 - Improve responsiveness and usability.
@@ -183,7 +217,9 @@ These can be reconsidered after the core product is working.
 | Phase 2 — Document Management and PDF Reading | Implemented |
 | Phase 3 — Spatial Canvas | In progress |
 | Phase 4A — Page and Passage References | Implemented |
-| Phase 4B — AI Intelligence | Not started |
-| Phase 5 — Knowledge Connections | Not started |
+| Phase 4B — Manual Knowledge Connections | Implemented |
+| Phase 4C — Visual Knowledge Connections | In progress |
+| Phase 4D — AI Intelligence | Not started |
+| Phase 5 — Product Polish and Extended Canvas Tools | Not started |
 
-**Current focus:** Complete outstanding Phase 3 signed-in browser checks and continue building on Phase 4A references. Interactive document-to-document connections remain future work.
+**Current focus:** Complete and verify Phase 4C visual connections. Connections remain user-created; AI-generated relationships are not part of this phase.

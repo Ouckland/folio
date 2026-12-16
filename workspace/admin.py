@@ -12,4 +12,22 @@ class CanvasItemAdmin(admin.ModelAdmin):
 
 @admin.register(CanvasConnection)
 class CanvasConnectionAdmin(admin.ModelAdmin):
-    list_display = ('library', 'source_item', 'target_item', 'label', 'created_at')
+    list_display = (
+        'library',
+        'source_item',
+        'target_item',
+        'source_reference',
+        'target_reference',
+        'relationship_type',
+        'label',
+        'created_by',
+        'created_at',
+        'updated_at',
+    )
+    list_filter = ('relationship_type', 'created_at')
+    search_fields = (
+        'label',
+        'explanation',
+        'source_reference__document__title',
+        'target_reference__document__title',
+    )

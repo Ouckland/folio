@@ -1,10 +1,10 @@
 # Folio — Implementation Tracker
 
-## Current Phase: Phase 4A — Page and Passage References
+## Current Phase: Phase 4C — Visual Knowledge Connections
 
-**Objective:** Save authenticated, source-aware references to PDF pages and selected passages, and reopen those locations reliably.
+**Objective:** Render and manage Phase 4B's project-scoped reference relationships on the persistent canvas without replacing the existing Konva document workspace.
 
-Phase 1 and Phase 2 are implemented. Phase 3's core workspace is in place, with interactive document connections and final signed-in browser verification still outstanding. Phase 4A implements page and passage references; Phase 4B has not started.
+Phase 1, Phase 2, Phase 4A, and Phase 4B are implemented. Phase 3's core workspace is in place; some final signed-in browser verification remains outstanding. Phase 4C adds an SVG connection overlay and canvas-side inspection/navigation while retaining the existing reader and APIs for creating and editing relationships.
 
 ---
 
@@ -137,7 +137,7 @@ Status: Pending
 6. Update this document as tasks are completed.
 7. Update `ARCHITECTURE.md` when architectural decisions change.
 
-**Next milestone:** Finish Phase 3 browser verification, then update the status based on the verified experience.
+**Next milestone:** Complete Phase 4C automated and interactive desktop/mobile verification.
 
 ## Phase 1 Progress
 
@@ -268,7 +268,7 @@ Status: Pending
 - [ ] Complete signed-in browser checks of sidebar collapse/drawer, theme save/restore, project creation, and workspace reader integration at desktop and mobile sizes.
 
 ### Remaining Phase 3 work
-- [ ] Add interactive document-to-document connections.
+- [ ] Add canvas-item connection controls and visualization (distinct from Phase 4B reference relationships).
 - [ ] Run the final full-suite and migration checks after the UI changes.
 - [ ] Complete signed-in browser verification; public marketing layout and mobile navigation have been checked, but the authenticated shell still needs direct browser interaction checks.
 
@@ -293,4 +293,42 @@ Status: Pending
 - [x] Test page/passage creation, persistence, route rendering, invalid pages/locations/text, access control, replacement staleness, and deletion cascades.
 - [x] Run focused document/reference tests, Django system checks, migration checks, and JavaScript syntax validation.
 - [x] Run the complete project test suite and verify passage selection, reference creation/navigation, and responsive reader layout at desktop and mobile sizes.
+- No new dependencies or environment variables are required.
+
+## Phase 4B — Manual Knowledge Connections
+
+### Data and integrity
+- [x] Extend `CanvasConnection` to support either existing canvas-item links or two `DocumentReference` endpoints, without introducing a second connection model.
+- [x] Store relationship type, optional label and explanation, creator, and update timestamp.
+- [x] Enforce endpoint-mode, self-connection, duplicate, and same-project validation; cascade connections when an endpoint reference is deleted.
+- [x] Normalize symmetric `related_to` and `contradicts` endpoints; retain source-to-target direction for the other relationship types.
+
+### Workflow and access
+- [x] Add project-owner-scoped create, detail, update, and delete APIs with CSRF protection.
+- [x] Add reader workflows for creating, inspecting, editing, and deleting connections, including inside the workspace reader overlay.
+- [x] Show both source and target documents, excerpts, creation metadata, and navigation links; keep stale references visibly flagged after PDF replacement.
+- [x] Preserve underlying references and documents when a connection is deleted.
+
+### Verification
+- [x] Test page, passage, and mixed reference connections; relationship types; symmetric duplicate prevention; edits/deletion; cross-project and cross-user access; CSRF; reference deletion; and legacy canvas-item links.
+- [x] Run the full project suite, Django checks, migration checks, and JavaScript syntax validation.
+- [x] Complete interactive desktop/mobile browser verification of connection creation, edit, delete, and reference navigation; confirm no horizontal overflow at 390px.
+- No new dependencies or environment variables are required.
+
+## Phase 4C — Visual Knowledge Connections
+
+### Canvas rendering and interaction
+- [x] Serialize only same-project reference connections with their current document canvas endpoints.
+- [x] Add an SVG overlay that follows the Konva camera transform without persisting redundant connector coordinates.
+- [x] Render relationship labels, directional arrows, distinct line patterns, keyboard focus, and selectable hit targets.
+- [x] Update affected connectors as documents move and update the overlay transform during pan, zoom, and resize.
+- [x] Inspect connection endpoints, excerpts, stale-reference warnings, explanation, creation metadata, and navigation in the canvas inspector.
+- [x] Show connected references in a selected document's inspector.
+- [x] Reuse the embedded PDF reader for connection creation/editing and synchronize create, update, and delete events without reloading the canvas.
+- [ ] Verify desktop/mobile interaction, camera alignment/restoration, both themes, and multiple-connection rendering in a browser.
+
+### Verification
+- [x] Add focused workspace payload coverage for serialized reference connections and their canvas endpoints.
+- [x] Run the full project suite, Django checks, migration checks, and JavaScript syntax validation after Phase 4C changes.
+- [x] Verify selection, drag updates, camera alignment, reader synchronization, deletion, and responsive use in the browser.
 - No new dependencies or environment variables are required.

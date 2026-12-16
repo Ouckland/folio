@@ -141,16 +141,11 @@ Initial fields:
 - z_index
 
 ### CanvasConnection
-Represents a saved visual relationship between two canvas items.
+Represents either an existing visual canvas-item link or a user-authored relationship between two document references. The existing model is extended rather than creating a parallel connection system.
 
-Initial fields:
-- library
-- source_item
-- target_item
-- label
-- created_at
+Canvas-item links use `source_item`, `target_item`, and `label`. Knowledge connections use `source_reference`, `target_reference`, `relationship_type`, optional `label` and `explanation`, `created_by`, `created_at`, and `updated_at`. Database constraints enforce one valid endpoint pair mode, disallow self-links, and prevent duplicate reference pairs of the same type. Deleting a reference cascades its connections; deleting a connection never deletes its references or documents.
 
-CanvasConnection is a basic foundation for future connections. AI-generated page-level knowledge relationships will be designed separately during later phases.
+Reference connections are project-scoped through their `Library`. The server verifies that both references' documents belong to that library on create and update, and every API query is restricted to the signed-in project owner. `related_to` and `contradicts` are symmetric and their endpoint IDs are normalized to prevent reverse-order duplicates. `explains`, `depends_on`, `example_of`, `extends`, and `causes` are directional from source to target. One pair may have distinct relationship types, but may not have duplicate connections of the same type. Relationship types are defined as `TextChoices` so new supported values can be added without changing the model shape.
 
 ## 5. Important Architectural Decisions
 
@@ -172,7 +167,10 @@ PDF.js handles actual PDF page rendering.
 PDF pages should not be rendered entirely inside Konva.
 
 ### Persistent Canvas State
-`Library` remains the ownership model and is presented as a project in the product interface. A `WorkspaceState` is created with every new library, so every project has a persistent canvas even before its first document is uploaded. Document positions and stacking order are stored in `CanvasItem`; camera position, zoom, and layout settings are stored in the one-to-one per-library `WorkspaceState`. Both are restored when the project is reopened. Canvas connections have a model foundation but are not yet exposed as an interactive feature.
+`Library` remains the ownership model and is presented as a project in the product interface. A `WorkspaceState` is created with every new library, so every project has a persistent canvas even before its first document is uploaded. Document positions and stacking order are stored in `CanvasItem`; camera position, zoom, and layout settings are stored in the one-to-one per-library `WorkspaceState`. Both are restored when the project is reopened. Reference connections are created and edited in the PDF reader, including when that reader is opened as a workspace overlay, and are visualized on the canvas.
+
+### Visual Reference Connections
+The workspace keeps Konva responsible for document objects and uses a separate SVG overlay for reference relationships. Each connection endpoint is resolved to the current `CanvasItem` for its referenced document. SVG paths are calculated from the live document positions and transformed with the Konva camera; connector coordinates are not persisted. Document drags update only adjacent paths, while pan, zoom, and resize update the overlay transform. The SVG hit targets expose keyboard selection, and the workspace inspector displays connection details and navigation. Connection creation and editing continue to use the Phase 4B project-scoped reader/API workflow; reader changes notify the parent workspace so it can update the overlay without a canvas reload.
 
 ### Authenticated Product Shell
 Authenticated project, document-management, PDF-reader, canvas, and account-settings pages use a shared Folio sidebar shell. The sidebar can collapse on desktop and becomes a mobile navigation drawer. The project overview retains its project-specific filters and previews while using the same visual language. Public marketing and sign-in pages, plus the embedded PDF reader, intentionally remain focused standalone layouts.
@@ -261,3 +259,12 @@ PDF uploads are checked for a `.pdf` extension, PDF signature, size, encryption,
 - Each saved reference records the document's current file revision. Replacement increments that revision; older references remain available with a stale warning and are opened at their original page when possible.
 - Deleting a document cascades its references. All reference routes use authentication and the document's library ownership boundary.
 - The reader's reference composer, saved-reference list, and excerpt/highlight states use existing Folio styles and require no new frontend dependencies or environment variables.
+
+## Phase 4B Implementation Decisions
+
+- Manual connections extend `workspace.CanvasConnection` and coexist with legacy canvas-item links; no second relationship or ownership model is introduced.
+- Connection endpoints are `DocumentReference` records, whose documents derive the project's `Library`. Server routes reject references outside the URL project's owner scope and validate both endpoint documents against that project.
+- Symmetric `related_to` and `contradicts` relations normalize endpoint IDs before persistence. Other initial types are directional from source to target. A unique constraint prevents duplicate same-type pairs while allowing a different relationship type between the same references.
+- The reader provides create, inspect, edit, delete, and navigation controls for project connections. The same reader interface is available in the workspace's embedded-reader overlay.
+- Deleting a reference cascades to its connections; connection deletion preserves references and documents. Replaced-PDF references remain visible with the existing Phase 4A stale warning.
+- State-changing endpoints retain Django CSRF protection. This phase adds no frontend dependencies or environment variables.

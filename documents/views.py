@@ -12,6 +12,8 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from libraries.models import Library
 
+from workspace.models import CanvasConnection
+
 from .forms import DocumentRenameForm, DocumentReplaceForm, DocumentUploadForm
 from .models import Document, DocumentReference
 from .services import create_document, delete_document, replace_document_file
@@ -37,16 +39,62 @@ def _library_documents_context(library, upload_form=None):
     }
 
 
-def _reader_context(library, document, initial_reference=None):
+def _reference_reader_url(reference, embedded):
+    reader_url = reverse(
+        'documents:reference-reader',
+        kwargs={
+            'library_id': reference.document.library_id,
+            'document_id': reference.document_id,
+            'reference_id': reference.pk,
+        },
+    )
+    return f'{reader_url}?embed=1&workspace=1' if embedded else reader_url
+
+
+def _reader_context(library, document, initial_reference=None, embedded=False):
+    connections = list(
+        CanvasConnection.objects.filter(
+            library=library,
+            source_reference__isnull=False,
+            target_reference__isnull=False,
+        ).select_related(
+            'source_reference__document',
+            'target_reference__document',
+        ).order_by('-updated_at')
+    )
+    for connection in connections:
+        connection.detail_url = reverse(
+            'workspace:connection-detail',
+            kwargs={'pk': library.pk, 'connection_id': connection.pk},
+        )
+        if embedded:
+            connection.detail_url += '?embed=1&workspace=1'
+        connection.source_url = _reference_reader_url(
+            connection.source_reference,
+            embedded,
+        )
+        connection.target_url = _reference_reader_url(
+            connection.target_reference,
+            embedded,
+        )
     return {
         'library': library,
         'document': document,
-        'embedded': False,
+        'embedded': embedded,
         'references': document.references.select_related('document'),
+        'project_references': DocumentReference.objects.filter(
+            document__library=library,
+        ).select_related('document').order_by('document__title', 'page_number', 'pk'),
+        'connections': connections,
+        'connection_types': CanvasConnection.RelationshipType.choices,
         'initial_reference': initial_reference,
         'reference_save_url': reverse(
             'documents:reference-create',
             kwargs={'library_id': library.pk, 'document_id': document.pk},
+        ),
+        'connection_create_url': reverse(
+            'workspace:connection-create',
+            kwargs={'pk': library.pk},
         ),
     }
 
@@ -112,7 +160,7 @@ def _valid_reference_position(position):
     return True
 
 
-def _reference_payload(reference):
+def _reference_payload(reference, embedded=False):
     return {
         'id': reference.pk,
         'kind': reference.kind,
@@ -121,14 +169,7 @@ def _reference_payload(reference):
         'selected_text': reference.selected_text,
         'position': reference.position,
         'is_stale': reference.is_stale,
-        'url': reverse(
-            'documents:reference-reader',
-            kwargs={
-                'library_id': reference.document.library_id,
-                'document_id': reference.document_id,
-                'reference_id': reference.pk,
-            },
-        ),
+        'url': _reference_reader_url(reference, embedded),
     }
 
 
@@ -252,8 +293,8 @@ def delete_document_view(request, library_id, document_id):
 def document_reader(request, library_id, document_id):
     library = _owned_library(request, library_id)
     document = _owned_document(library, document_id)
-    context = _reader_context(library, document)
-    context['embedded'] = request.GET.get('embed') == '1'
+    embedded = request.GET.get('embed') == '1'
+    context = _reader_context(library, document, embedded=embedded)
     response = render(request, 'documents/reader.html', context)
     if request.GET.get('embed') == '1' and request.GET.get('workspace') == '1':
         response['X-Frame-Options'] = 'SAMEORIGIN'
@@ -270,11 +311,20 @@ def reference_reader(request, library_id, document_id, reference_id):
         pk=reference_id,
         document=document,
     )
-    return render(
+    embedded = request.GET.get('embed') == '1' and request.GET.get('workspace') == '1'
+    response = render(
         request,
         'documents/reader.html',
-        _reader_context(library, document, _reference_payload(reference)),
+        _reader_context(
+            library,
+            document,
+            _reference_payload(reference, embedded),
+            embedded=embedded,
+        ),
     )
+    if embedded:
+        response['X-Frame-Options'] = 'SAMEORIGIN'
+    return response
 
 
 @login_required
@@ -331,7 +381,11 @@ def create_reference(request, library_id, document_id):
     )
     reference.full_clean()
     reference.save()
-    return JsonResponse({'reference': _reference_payload(reference)}, status=201)
+    embedded = request.GET.get('embed') == '1' and request.GET.get('workspace') == '1'
+    return JsonResponse(
+        {'reference': _reference_payload(reference, embedded)},
+        status=201,
+    )
 
 
 def _pdf_response(document, as_attachment):
