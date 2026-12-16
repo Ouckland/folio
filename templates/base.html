@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="{% static 'css/app.css' %}">
 </head>
 <body>
+    <div class="cursor-glow" aria-hidden="true"></div>
     {% if user.is_authenticated %}
     <nav class="topbar" aria-label="Primary navigation">
         <a class="brand" href="{% url 'libraries:dashboard' %}">Folio</a>

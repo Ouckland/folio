@@ -9,7 +9,7 @@
             <h1>{% if library %}Edit details{% else %}New library{% endif %}</h1>
         </div>
     </header>
-    <form class="library-form" method="post">
+    <form class="library-form motion-card" data-motion="lift" method="post" data-reveal>
         {% csrf_token %}
         {{ form.as_p }}
         {% if form.errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}

@@ -3,17 +3,17 @@
 {% block content %}
 <section class="page-shell">
     <header class="page-header">
-        <div>
+        <div data-reveal>
             <p class="eyebrow">My workspace</p>
             <h1>Libraries</h1>
         </div>
-        <a class="primary-button" href="{% url 'libraries:create' %}">New library</a>
+        <a class="primary-button magnetic" href="{% url 'libraries:create' %}" data-reveal><span>New library</span></a>
     </header>
 
     {% if libraries %}
     <div class="library-grid">
         {% for library in libraries %}
-        <a class="library-card" href="{% url 'libraries:detail' pk=library.pk %}">
+        <a class="library-card motion-card" href="{% url 'libraries:detail' pk=library.pk %}" data-motion="tilt" data-reveal style="--i: {{ forloop.counter0 }}">
             <span class="card-index">{{ forloop.counter|stringformat:"02d" }}</span>
             <h2>{{ library.name }}</h2>
             <p>{{ library.description|default:"No description yet."|truncatewords:18 }}</p>
