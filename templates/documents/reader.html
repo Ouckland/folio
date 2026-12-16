@@ -7,6 +7,7 @@
 {% block content %}
 <section class="pdf-reader" data-pdf-reader
          data-pdf-url="{% url 'documents:file' library_id=library.pk document_id=document.pk %}"
+         data-reference-save-url="{{ reference_save_url }}"
          data-pdf-name="{{ document.title }}"
          data-embedded-reader="{{ embedded|yesno:'true,false' }}">
     <header class="reader-header">
@@ -25,33 +26,79 @@
     </header>
 
     <div class="reader-toolbar" role="toolbar" aria-label="PDF controls">
-        <div class="reader-page-controls">
+        <div class="reader-page-controls" role="group" aria-label="Page navigation">
             <button type="button" class="reader-control" data-previous-page disabled aria-label="Previous page" title="Previous page">{% include "components/icon.html" with name="chevron-left" %}</button>
-            <label for="reader-page-number">Page</label>
-            <input id="reader-page-number" type="number" min="1" value="1" data-page-number aria-label="Current page">
-            <span>of <span data-page-count>{{ document.page_count|default:"—" }}</span></span>
+            <div class="reader-page-current">
+                <label for="reader-page-number">Page</label>
+                <input id="reader-page-number" type="number" min="1" value="1" data-page-number aria-label="Current page">
+                <span>of <span data-page-count>{{ document.page_count|default:"—" }}</span></span>
+            </div>
             <button type="button" class="reader-control" data-next-page disabled aria-label="Next page" title="Next page">{% include "components/icon.html" with name="chevron-right" %}</button>
         </div>
-        <div class="reader-zoom-controls">
+        <div class="reader-zoom-controls" role="group" aria-label="Zoom controls">
             <button type="button" class="reader-control" data-zoom-out aria-label="Zoom out" title="Zoom out">{% include "components/icon.html" with name="zoom-out" %}</button>
-            <span data-zoom-level>100%</span>
+            <span class="reader-zoom-level" data-zoom-level>100%</span>
             <button type="button" class="reader-control" data-zoom-in aria-label="Zoom in" title="Zoom in">{% include "components/icon.html" with name="zoom-in" %}</button>
-            <button type="button" class="reader-control fit-width-control" data-fit-width title="Fit page to width">
-                {% include "components/icon.html" with name="scan" size=15 %} Fit width
+            <button type="button" class="reader-control fit-width-control" data-fit-width
+                    aria-label="Fit page to width" title="Fit page to width">
+                {% include "components/icon.html" with name="scan" size=15 %}<span>Fit</span>
             </button>
         </div>
         <form class="reader-search" data-search-form role="search">
             <label class="visually-hidden" for="reader-search-input">Search this PDF</label>
             <input id="reader-search-input" type="search" placeholder="Search in document" data-search-input>
-            <button class="reader-control" type="submit" title="Search in document">
-                {% include "components/icon.html" with name="search" size=15 %} Find
+            <button class="reader-control reader-search-submit" type="submit" title="Search in document" aria-label="Search in document">
+                {% include "components/icon.html" with name="search" size=15 %}<span>Search</span>
             </button>
-            <span data-search-count aria-live="polite"></span>
+            <span class="reader-search-count" data-search-count aria-live="polite"></span>
             <button type="button" class="reader-control" data-search-previous disabled aria-label="Previous search result" title="Previous search result">{% include "components/icon.html" with name="chevron-left" %}</button>
             <button type="button" class="reader-control" data-search-next disabled aria-label="Next search result" title="Next search result">{% include "components/icon.html" with name="chevron-right" %}</button>
         </form>
+        <button type="button" class="reader-control reader-save-page" data-save-page-reference aria-label="Save a page reference"
+                title="Save a reference to this page">
+            {% include "components/icon.html" with name="bookmark" size=15 %}<span>Save page</span>
+        </button>
     </div>
 
+    <section class="reader-reference-composer" data-reference-composer hidden aria-labelledby="reference-composer-heading">
+        <form data-reference-form>
+            {% csrf_token %}
+            <div class="reader-reference-composer-copy">
+                <p class="eyebrow" id="reference-composer-heading">Save reference</p>
+                <p data-reference-context></p>
+                <blockquote data-reference-preview hidden></blockquote>
+            </div>
+            <label for="reference-label">Label <span>(optional)</span></label>
+            <input id="reference-label" name="label" type="text" maxlength="255"
+                   placeholder="Give this reference a name" data-reference-label>
+            <p class="reader-reference-error" data-reference-error role="alert" hidden></p>
+            <div class="reader-reference-actions">
+                <button class="reader-control reader-reference-submit" type="submit">Save reference</button>
+                <button class="reader-control" type="button" data-cancel-reference>Cancel</button>
+            </div>
+        </form>
+    </section>
+
+    <details class="reader-references" id="references">
+        <summary>Saved references <span data-reference-count>{{ references|length }}</span></summary>
+        <p class="reader-references-empty" data-reference-empty {% if references %}hidden{% endif %}>
+            Page and passage references you save in this document will appear here.
+        </p>
+        <ol class="reader-reference-list" data-reference-list>
+            {% for reference in references %}
+                <li class="reader-reference-item">
+                    <a href="{% url 'documents:reference-reader' library_id=library.pk document_id=document.pk reference_id=reference.pk %}">
+                        <span class="reader-reference-item-title">{{ reference.display_title }}</span>
+                        <span class="reader-reference-item-meta">{{ reference.get_kind_display }} · page {{ reference.page_number }}</span>
+                        {% if reference.selected_text %}<span class="reader-reference-excerpt">{{ reference.selected_text }}</span>{% endif %}
+                    </a>
+                    {% if reference.is_stale %}<span class="reader-reference-stale">PDF replaced · check reference</span>{% endif %}
+                </li>
+            {% endfor %}
+        </ol>
+    </details>
+
+    <div class="reader-reference-notice" data-reference-notice role="status" hidden></div>
     <p class="reader-status" data-reader-status role="status" aria-live="polite">Loading PDF…</p>
     <div class="reader-error" data-reader-error role="alert" hidden></div>
     <div class="reader-viewport" data-reader-viewport>
@@ -59,8 +106,10 @@
             <canvas data-pdf-canvas aria-label="Rendered PDF page"></canvas>
             <div class="pdf-text-layer" data-pdf-text-layer></div>
             <div class="pdf-search-layer" data-pdf-search-layer aria-hidden="true"></div>
+            <div class="pdf-reference-layer" data-pdf-reference-layer aria-hidden="true"></div>
         </div>
     </div>
 </section>
+{% if initial_reference %}{{ initial_reference|json_script:"reader-initial-reference" }}{% endif %}
 <script type="module" src="{% static 'documents/js/pdf-reader.js' %}"></script>
 {% endblock %}

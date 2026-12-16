@@ -89,6 +89,11 @@
                         </div>
                         <div class="document-actions">
                             <a class="quiet-button" href="{% url 'documents:reader' library_id=library.pk document_id=document.pk %}">{% include "components/icon.html" with name="book-open" size=15 %} Read</a>
+                            {% if document.reference_count %}
+                                <a class="quiet-button" href="{% url 'documents:reader' library_id=library.pk document_id=document.pk %}#references">
+                                    {{ document.reference_count }} reference{{ document.reference_count|pluralize }}
+                                </a>
+                            {% endif %}
                             <a class="quiet-button" href="{% url 'documents:download' library_id=library.pk document_id=document.pk %}">{% include "components/icon.html" with name="upload" size=15 %} Download</a>
                             <a class="quiet-button" href="{% url 'documents:rename' library_id=library.pk document_id=document.pk %}">{% include "components/icon.html" with name="settings" size=15 %} Rename</a>
                             <a class="quiet-button" href="{% url 'documents:replace' library_id=library.pk document_id=document.pk %}">{% include "components/icon.html" with name="file-text" size=15 %} Replace</a>

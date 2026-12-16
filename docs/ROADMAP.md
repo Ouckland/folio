@@ -96,6 +96,29 @@ Folio is initially being developed as a personal-use product, with the architect
 
 **Objective:** Enable contextual AI understanding of learning materials.
 
+### Phase 4A — Page and Passage References
+
+**Objective:** Let users save precise, revisitable locations in private PDF documents as the source foundation for later knowledge connections.
+
+#### Planned work
+- Save page references and selected-text passage references from the PDF.js reader.
+- Preserve page number, optional label, excerpt, creator, and available text offsets/page-relative selection bounds.
+- List references in the reader and open them at the associated page, highlighting passages when their saved location is still valid.
+- Enforce document/library ownership on reference reads and writes.
+- Keep references visibly flagged for review after PDF replacement; remove them when the source document is deleted.
+- Keep the compact reference interface usable in both themes and on mobile.
+
+#### Completion criteria
+- Users can save page or passage references and reopen them at the correct page.
+- Passage excerpts and location information persist, with graceful fallback when exact highlighting is unavailable.
+- Invalid pages, oversized excerpts, unauthorized access, document deletion, and PDF replacement have explicit, tested behavior.
+
+**Status:** Implemented; automated coverage and final browser verification are tracked in `docs/IMPLEMENTATION.md`.
+
+### Phase 4B — AI Learning and Cross-Document Intelligence
+
+Phase 4B begins only after the reference foundation is reliable. It must build on saved document/page references rather than introduce a competing source-location system.
+
 ### Planned work
 - Extract PDF text page by page.
 - Preserve document and page references.
@@ -159,7 +182,8 @@ These can be reconsidered after the core product is working.
 | Phase 1 — Project Foundation | Implemented |
 | Phase 2 — Document Management and PDF Reading | Implemented |
 | Phase 3 — Spatial Canvas | In progress |
-| Phase 4 — AI Intelligence | Not started |
+| Phase 4A — Page and Passage References | Implemented |
+| Phase 4B — AI Intelligence | Not started |
 | Phase 5 — Knowledge Connections | Not started |
 
-**Current focus:** Verify the shared shell and theme across signed-in desktop/mobile pages, then complete interaction and persistence checks. Interactive document-to-document connections remain future work.
+**Current focus:** Complete outstanding Phase 3 signed-in browser checks and continue building on Phase 4A references. Interactive document-to-document connections remain future work.

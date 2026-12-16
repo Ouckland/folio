@@ -1,6 +1,10 @@
+import json
+import math
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db.models import Count
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -9,8 +13,11 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from libraries.models import Library
 
 from .forms import DocumentRenameForm, DocumentReplaceForm, DocumentUploadForm
-from .models import Document
+from .models import Document, DocumentReference
 from .services import create_document, delete_document, replace_document_file
+
+MAX_REFERENCE_PAYLOAD_SIZE = 16 * 1024
+MAX_REFERENCE_TEXT_LENGTH = 5000
 
 
 def _owned_library(request, library_id):
@@ -24,9 +31,104 @@ def _owned_document(library, document_id):
 def _library_documents_context(library, upload_form=None):
     return {
         'library': library,
-        'documents': library.documents.all(),
+        'documents': library.documents.annotate(reference_count=Count('references')),
         'upload_form': upload_form if upload_form is not None else DocumentUploadForm(),
         'max_upload_mb': settings.MAX_PDF_UPLOAD_SIZE_MB,
+    }
+
+
+def _reader_context(library, document, initial_reference=None):
+    return {
+        'library': library,
+        'document': document,
+        'embedded': False,
+        'references': document.references.select_related('document'),
+        'initial_reference': initial_reference,
+        'reference_save_url': reverse(
+            'documents:reference-create',
+            kwargs={'library_id': library.pk, 'document_id': document.pk},
+        ),
+    }
+
+
+def _is_finite_number(value):
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+    )
+
+
+def _valid_reference_position(position):
+    if not isinstance(position, dict) or set(position) - {'start', 'end', 'rects'}:
+        return False
+    if not position:
+        return True
+
+    start = position.get('start')
+    end = position.get('end')
+    if (start is None) != (end is None):
+        return False
+    if start is not None:
+        for endpoint in (start, end):
+            if (
+                not isinstance(endpoint, dict)
+                or set(endpoint) != {'item_index', 'offset'}
+                or not all(
+                    isinstance(endpoint.get(key), int)
+                    and not isinstance(endpoint.get(key), bool)
+                    and endpoint[key] >= 0
+                    and endpoint[key] <= 1_000_000
+                    for key in ('item_index', 'offset')
+                )
+            ):
+                return False
+        if (
+            start['item_index'] > end['item_index']
+            or (
+                start['item_index'] == end['item_index']
+                and start['offset'] > end['offset']
+            )
+        ):
+            return False
+
+    rects = position.get('rects', [])
+    if not isinstance(rects, list) or len(rects) > 100:
+        return False
+    for rect in rects:
+        if not isinstance(rect, dict) or set(rect) != {'x', 'y', 'width', 'height'}:
+            return False
+        if not all(_is_finite_number(rect.get(key)) for key in rect):
+            return False
+        if (
+            rect['x'] < 0
+            or rect['y'] < 0
+            or rect['width'] <= 0
+            or rect['height'] <= 0
+            or rect['x'] + rect['width'] > 1.01
+            or rect['y'] + rect['height'] > 1.01
+        ):
+            return False
+    return True
+
+
+def _reference_payload(reference):
+    return {
+        'id': reference.pk,
+        'kind': reference.kind,
+        'page_number': reference.page_number,
+        'label': reference.label,
+        'selected_text': reference.selected_text,
+        'position': reference.position,
+        'is_stale': reference.is_stale,
+        'url': reverse(
+            'documents:reference-reader',
+            kwargs={
+                'library_id': reference.document.library_id,
+                'document_id': reference.document_id,
+                'reference_id': reference.pk,
+            },
+        ),
     }
 
 
@@ -150,18 +252,86 @@ def delete_document_view(request, library_id, document_id):
 def document_reader(request, library_id, document_id):
     library = _owned_library(request, library_id)
     document = _owned_document(library, document_id)
-    response = render(
-        request,
-        'documents/reader.html',
-        {
-            'library': library,
-            'document': document,
-            'embedded': request.GET.get('embed') == '1',
-        },
-    )
+    context = _reader_context(library, document)
+    context['embedded'] = request.GET.get('embed') == '1'
+    response = render(request, 'documents/reader.html', context)
     if request.GET.get('embed') == '1' and request.GET.get('workspace') == '1':
         response['X-Frame-Options'] = 'SAMEORIGIN'
     return response
+
+
+@login_required
+@require_GET
+def reference_reader(request, library_id, document_id, reference_id):
+    library = _owned_library(request, library_id)
+    document = _owned_document(library, document_id)
+    reference = get_object_or_404(
+        DocumentReference,
+        pk=reference_id,
+        document=document,
+    )
+    return render(
+        request,
+        'documents/reader.html',
+        _reader_context(library, document, _reference_payload(reference)),
+    )
+
+
+@login_required
+@require_POST
+def create_reference(request, library_id, document_id):
+    library = _owned_library(request, library_id)
+    document = _owned_document(library, document_id)
+    if request.content_type != 'application/json':
+        return JsonResponse({'error': 'Expected an application/json request.'}, status=415)
+    if len(request.body) > MAX_REFERENCE_PAYLOAD_SIZE:
+        return JsonResponse({'error': 'Reference details are too large.'}, status=413)
+    try:
+        payload = json.loads(request.body)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse({'error': 'Invalid JSON payload.'}, status=400)
+    if not isinstance(payload, dict):
+        return JsonResponse({'error': 'Invalid reference details.'}, status=400)
+
+    kind = payload.get('kind')
+    page_number = payload.get('page_number')
+    label = payload.get('label', '')
+    selected_text = payload.get('selected_text', '')
+    position = payload.get('position', {})
+    if kind not in DocumentReference.Kind.values:
+        return JsonResponse({'error': 'Choose a valid reference type.'}, status=400)
+    if (
+        not isinstance(page_number, int)
+        or isinstance(page_number, bool)
+        or page_number < 1
+        or not document.page_count
+        or page_number > document.page_count
+    ):
+        return JsonResponse({'error': 'Choose a valid page in this document.'}, status=400)
+    if not isinstance(label, str) or len(label) > 255:
+        return JsonResponse({'error': 'Reference labels must be 255 characters or fewer.'}, status=400)
+    if not isinstance(selected_text, str) or len(selected_text) > MAX_REFERENCE_TEXT_LENGTH:
+        return JsonResponse({'error': 'Selected passages must be 5,000 characters or fewer.'}, status=400)
+    selected_text = selected_text.strip()
+    if kind == DocumentReference.Kind.PASSAGE and not selected_text:
+        return JsonResponse({'error': 'Select some PDF text to save a passage reference.'}, status=400)
+    if kind == DocumentReference.Kind.PAGE and selected_text:
+        return JsonResponse({'error': 'Page references cannot include selected text.'}, status=400)
+    if not _valid_reference_position(position):
+        return JsonResponse({'error': 'The passage location is invalid.'}, status=400)
+
+    reference = DocumentReference(
+        document=document,
+        created_by=request.user,
+        kind=kind,
+        page_number=page_number,
+        label=label.strip(),
+        selected_text=selected_text,
+        position=position,
+    )
+    reference.full_clean()
+    reference.save()
+    return JsonResponse({'reference': _reference_payload(reference)}, status=201)
 
 
 def _pdf_response(document, as_attachment):

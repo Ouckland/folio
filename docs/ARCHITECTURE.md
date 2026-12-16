@@ -107,8 +107,25 @@ Initial fields:
 - file_size
 - page_count
 - processing_status
+- file_revision
 - created_at
 - updated_at
+
+### DocumentReference
+Represents a saved page or passage location in a PDF.
+
+Fields:
+- document
+- created_by
+- kind (`page` or `passage`)
+- page_number
+- label
+- selected_text
+- position (PDF text-item offsets and normalized page-relative rectangles)
+- document_revision
+- created_at
+
+The owning library is derived from the referenced document, avoiding a second ownership relationship. References are authorized through the same `Library.owner` checks as document access. Deleting a document cascades its references. Replacing a PDF increments `Document.file_revision`; references retain their saved revision and excerpt, and are visibly marked for review rather than silently treated as locations in the replacement.
 
 ### CanvasItem
 Represents a document's visual placement on a library canvas.
@@ -235,3 +252,12 @@ PDF uploads are checked for a `.pdf` extension, PDF signature, size, encryption,
 - Typography is shared through `design-tokens.css`; icons use local inline SVGs with Lucide-style strokes and add no package dependency.
 - Marketing, authentication, and product accents have been reduced to monochrome black, white, and grayscale values.
 - No new server environment variables or frontend framework are required. The browser needs access to jsDelivr for Konva and cdnjs for PDF.js.
+
+## Phase 4A Implementation Decisions
+
+- Page and passage references are stored in the `documents` app and point to the existing `Document`; no duplicate project, document, or canvas ownership model was introduced.
+- Reference create and open routes validate the owned library, document, reference relationship, page bounds, passage length, and selection-location payload on the server.
+- PDF.js's existing selectable text layer captures page-local text-item offsets and normalized page-relative bounds. These are stored with the selected excerpt so the reader can try exact restoration and still show the excerpt if it cannot be matched.
+- Each saved reference records the document's current file revision. Replacement increments that revision; older references remain available with a stale warning and are opened at their original page when possible.
+- Deleting a document cascades its references. All reference routes use authentication and the document's library ownership boundary.
+- The reader's reference composer, saved-reference list, and excerpt/highlight states use existing Folio styles and require no new frontend dependencies or environment variables.

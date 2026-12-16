@@ -1,3 +1,4 @@
+import json
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -11,7 +12,7 @@ from pypdf import PdfWriter
 
 from libraries.models import Library
 
-from .models import Document
+from .models import Document, DocumentReference
 
 
 def make_pdf(page_count=1, password=None):
@@ -54,6 +55,24 @@ class DocumentManagementTests(TestCase):
         )
         self.assertEqual(response.status_code, 302)
         return Document.objects.get(library=self.library, title=title)
+
+    def create_reference(self, document, **values):
+        payload = {
+            'kind': 'page',
+            'page_number': 1,
+            'label': '',
+            'selected_text': '',
+            'position': {},
+        }
+        payload.update(values)
+        return self.client.post(
+            reverse('documents:reference-create', kwargs={
+                'library_id': self.library.pk,
+                'document_id': document.pk,
+            }),
+            data=json.dumps(payload),
+            content_type='application/json',
+        )
 
     def test_upload_saves_pdf_metadata_and_default_title(self):
         response = self.client.post(
@@ -208,6 +227,10 @@ class DocumentManagementTests(TestCase):
             self.assertContains(reader_response, 'data-pdf-reader')
             self.assertContains(reader_response, 'pdf-reader.js')
             self.assertContains(reader_response, 'data-product-sidebar-collapse')
+            self.assertContains(reader_response, 'aria-label="Page navigation"')
+            self.assertContains(reader_response, 'aria-label="Zoom controls"')
+            self.assertContains(reader_response, 'aria-label="Fit page to width"')
+            self.assertContains(reader_response, 'aria-label="Save a page reference"')
             self.assertEqual(reader_response['X-Frame-Options'], 'DENY')
             self.assertContains(embedded_response, 'data-embedded-reader="true"')
             self.assertNotContains(embedded_response, 'data-product-sidebar')
@@ -220,6 +243,175 @@ class DocumentManagementTests(TestCase):
             embedded_response.close()
             inline_response.close()
             download_response.close()
+
+    def test_page_reference_is_saved_and_opens_the_document_at_its_page(self):
+        document = self.create_document(page_count=2)
+        response = self.create_reference(
+            document,
+            page_number=2,
+            label='Important diagram',
+        )
+
+        self.assertEqual(response.status_code, 201)
+        reference = DocumentReference.objects.get(document=document)
+        self.assertEqual(reference.kind, DocumentReference.Kind.PAGE)
+        self.assertEqual(reference.page_number, 2)
+        self.assertEqual(reference.label, 'Important diagram')
+        self.assertEqual(reference.created_by, self.owner)
+        self.assertEqual(reference.document_revision, document.file_revision)
+        self.assertEqual(reference.position, {})
+
+        reader_response = self.client.get(reverse(
+            'documents:reference-reader',
+            kwargs={
+                'library_id': self.library.pk,
+                'document_id': document.pk,
+                'reference_id': reference.pk,
+            },
+        ))
+        self.assertEqual(reader_response.status_code, 200)
+        self.assertContains(reader_response, 'reader-initial-reference')
+        self.assertContains(reader_response, '"page_number": 2')
+        self.assertContains(reader_response, 'Important diagram')
+
+    def test_passage_reference_preserves_excerpt_offsets_and_highlight_geometry(self):
+        document = self.create_document(page_count=2)
+        position = {
+            'start': {'item_index': 3, 'offset': 4},
+            'end': {'item_index': 5, 'offset': 12},
+            'rects': [{'x': 0.1, 'y': 0.2, 'width': 0.4, 'height': 0.03}],
+        }
+        response = self.create_reference(
+            document,
+            kind='passage',
+            page_number=2,
+            label='Key finding',
+            selected_text='A carefully selected excerpt.',
+            position=position,
+        )
+
+        self.assertEqual(response.status_code, 201)
+        reference = DocumentReference.objects.get(document=document)
+        self.assertEqual(reference.kind, DocumentReference.Kind.PASSAGE)
+        self.assertEqual(reference.page_number, 2)
+        self.assertEqual(reference.selected_text, 'A carefully selected excerpt.')
+        self.assertEqual(reference.position, position)
+
+        reader_response = self.client.get(reverse(
+            'documents:reference-reader',
+            kwargs={
+                'library_id': self.library.pk,
+                'document_id': document.pk,
+                'reference_id': reference.pk,
+            },
+        ))
+        self.assertContains(reader_response, 'A carefully selected excerpt.')
+        self.assertContains(reader_response, 'data-pdf-reference-layer')
+        self.assertContains(reader_response, 'data-reference-save-url')
+
+    def test_reference_creation_rejects_invalid_pages_text_and_positions(self):
+        document = self.create_document()
+        invalid_payloads = [
+            {'page_number': 0},
+            {'page_number': 2},
+            {'kind': 'passage'},
+            {'kind': 'passage', 'selected_text': 'x' * 5001},
+            {
+                'kind': 'passage',
+                'selected_text': 'Excerpt',
+                'position': {'rects': [{'x': 1.5, 'y': 0, 'width': 0.2, 'height': 0.2}]},
+            },
+        ]
+
+        for values in invalid_payloads:
+            with self.subTest(values=values):
+                response = self.create_reference(document, **values)
+                self.assertEqual(response.status_code, 400)
+        self.assertFalse(DocumentReference.objects.exists())
+
+    def test_reference_endpoints_require_login_and_reject_other_users(self):
+        document = self.create_document()
+        created = self.create_reference(document)
+        reference = DocumentReference.objects.get(document=document)
+        library_kwargs = {'library_id': self.library.pk, 'document_id': document.pk}
+        self.client.logout()
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(
+            self.client.post(
+                reverse('documents:reference-create', kwargs=library_kwargs),
+                data=json.dumps({'kind': 'page', 'page_number': 1}),
+                content_type='application/json',
+            ).status_code,
+            302,
+        )
+        reference_url = reverse(
+            'documents:reference-reader',
+            kwargs={**library_kwargs, 'reference_id': reference.pk},
+        )
+        self.assertEqual(self.client.get(reference_url).status_code, 302)
+
+        other_library = Library.objects.create(owner=self.other_user, name='Other')
+        self.client.force_login(self.other_user)
+        self.assertEqual(
+            self.client.post(
+                reverse('documents:reference-create', kwargs=library_kwargs),
+                data=json.dumps({'kind': 'page', 'page_number': 1}),
+                content_type='application/json',
+            ).status_code,
+            404,
+        )
+        self.assertEqual(self.client.get(reference_url).status_code, 404)
+        self.assertEqual(
+            self.client.get(reverse(
+                'documents:reference-reader',
+                kwargs={
+                    'library_id': other_library.pk,
+                    'document_id': document.pk,
+                    'reference_id': reference.pk,
+                },
+            )).status_code,
+            404,
+        )
+
+    def test_replacement_marks_references_stale_and_deletion_cascades_them(self):
+        document = self.create_document()
+        self.create_reference(
+            document,
+            kind='passage',
+            selected_text='The original passage.',
+        )
+        reference = DocumentReference.objects.get(document=document)
+        old_revision = document.file_revision
+        replace_response = self.client.post(
+            reverse('documents:replace', kwargs={
+                'library_id': self.library.pk,
+                'document_id': document.pk,
+            }),
+            {'file': self.uploaded_pdf('replacement.pdf', page_count=1)},
+        )
+        self.assertEqual(replace_response.status_code, 302)
+        document.refresh_from_db()
+        reference.refresh_from_db()
+        self.assertEqual(document.file_revision, old_revision + 1)
+        self.assertTrue(reference.is_stale)
+
+        reader_response = self.client.get(reverse(
+            'documents:reference-reader',
+            kwargs={
+                'library_id': self.library.pk,
+                'document_id': document.pk,
+                'reference_id': reference.pk,
+            },
+        ))
+        self.assertContains(reader_response, 'PDF replaced · check reference')
+        self.assertContains(reader_response, 'The original passage.')
+        self.assertContains(reader_response, '"is_stale": true')
+
+        self.client.post(reverse('documents:delete', kwargs={
+            'library_id': self.library.pk,
+            'document_id': document.pk,
+        }))
+        self.assertFalse(DocumentReference.objects.filter(pk=reference.pk).exists())
 
     def test_private_pdf_is_not_served_from_the_public_media_url(self):
         document = self.create_document()

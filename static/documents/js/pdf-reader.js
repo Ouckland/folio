@@ -12,6 +12,7 @@ if (reader) {
     const canvas = reader.querySelector('[data-pdf-canvas]');
     const textLayer = reader.querySelector('[data-pdf-text-layer]');
     const searchLayer = reader.querySelector('[data-pdf-search-layer]');
+    const referenceLayer = reader.querySelector('[data-pdf-reference-layer]');
     const pageNumberInput = reader.querySelector('[data-page-number]');
     const pageCount = reader.querySelector('[data-page-count]');
     const previousButton = reader.querySelector('[data-previous-page]');
@@ -23,6 +24,22 @@ if (reader) {
     const previousSearchButton = reader.querySelector('[data-search-previous]');
     const nextSearchButton = reader.querySelector('[data-search-next]');
     const closeReaderButton = reader.querySelector('[data-close-reader]');
+    const referenceComposer = reader.querySelector('[data-reference-composer]');
+    const referenceForm = reader.querySelector('[data-reference-form]');
+    const referenceContext = reader.querySelector('[data-reference-context]');
+    const referencePreview = reader.querySelector('[data-reference-preview]');
+    const referenceLabel = reader.querySelector('[data-reference-label]');
+    const referenceError = reader.querySelector('[data-reference-error]');
+    const referenceNotice = reader.querySelector('[data-reference-notice]');
+    const referenceList = reader.querySelector('[data-reference-list]');
+    const referenceCount = reader.querySelector('[data-reference-count]');
+    const referenceEmpty = reader.querySelector('[data-reference-empty]');
+    const pageReferenceButton = reader.querySelector('[data-save-page-reference]');
+    const referenceSubmitButton = reader.querySelector('.reader-reference-submit');
+    const cancelReferenceButton = reader.querySelector('[data-cancel-reference]');
+    if (window.location.hash === '#references') {
+        reader.querySelector('.reader-references').open = true;
+    }
 
     let pdfDocument;
     let currentPage = 1;
@@ -34,6 +51,13 @@ if (reader) {
     let searchMatches = [];
     let activeMatch = -1;
     let textItemSpans = new Map();
+    let activeReference = null;
+    let pendingReference = null;
+
+    const initialReferenceElement = document.getElementById('reader-initial-reference');
+    const initialReference = initialReferenceElement
+        ? JSON.parse(initialReferenceElement.textContent)
+        : null;
 
     const showError = (message) => {
         status.hidden = true;
@@ -101,6 +125,9 @@ if (reader) {
         textLayer.style.height = `${pageViewport.height}px`;
         searchLayer.style.width = `${pageViewport.width}px`;
         searchLayer.style.height = `${pageViewport.height}px`;
+        referenceLayer.style.width = `${pageViewport.width}px`;
+        referenceLayer.style.height = `${pageViewport.height}px`;
+        referenceLayer.replaceChildren();
 
         renderTask = page.render({
             canvasContext: canvas.getContext('2d'),
@@ -131,6 +158,7 @@ if (reader) {
                     : fontHeight;
             const textSpan = document.createElement('span');
             textSpan.textContent = item.str;
+            textSpan.dataset.textItemIndex = String(itemIndex);
             textSpan.style.left = `${transform[4] + ascent * Math.sin(angle)}px`;
             textSpan.style.top = `${transform[5] - ascent * Math.cos(angle)}px`;
             textSpan.style.fontSize = `${fontHeight}px`;
@@ -141,6 +169,10 @@ if (reader) {
         }
         updateControls();
         drawSearchMatches();
+        if (activeReference && !activeReference.is_stale && activeReference.page_number === currentPage) {
+            const passageRange = findReferenceRange(activeReference);
+            if (passageRange) drawReferenceHighlight(passageRange);
+        }
         status.hidden = true;
     };
 
@@ -165,6 +197,263 @@ if (reader) {
             await renderPage();
         } else {
             drawSearchMatches();
+        }
+    };
+
+    const normalizeQuote = (value) => value.replace(/\s+/g, ' ').trim().toLocaleLowerCase();
+
+    const selectionEndpoint = (container, offset) => {
+        const element = container.nodeType === Node.ELEMENT_NODE
+            ? container
+            : container.parentElement;
+        const span = element?.closest('[data-text-item-index]');
+        if (!span) return null;
+
+        const textNode = container.nodeType === Node.TEXT_NODE
+            ? container
+            : span.firstChild;
+        if (!textNode || !span.contains(textNode)) return null;
+        const textOffset = container.nodeType === Node.TEXT_NODE
+            ? offset
+            : (offset === 0 ? 0 : textNode.textContent.length);
+        if (textOffset < 0 || textOffset > textNode.textContent.length) return null;
+
+        return {
+            endpoint: {
+                item_index: Number(span.dataset.textItemIndex),
+                offset: textOffset,
+            },
+            textNode,
+            textOffset,
+        };
+    };
+
+    const rangePosition = (range) => {
+        const start = selectionEndpoint(range.startContainer, range.startOffset);
+        const end = selectionEndpoint(range.endContainer, range.endOffset);
+        const pageBounds = pageContainer.getBoundingClientRect();
+        const rects = Array.from(range.getClientRects())
+            .filter((rect) => rect.width > 0 && rect.height > 0)
+            .map((rect) => {
+                const left = Math.max(0, rect.left - pageBounds.left);
+                const top = Math.max(0, rect.top - pageBounds.top);
+                const right = Math.min(pageBounds.width, rect.right - pageBounds.left);
+                const bottom = Math.min(pageBounds.height, rect.bottom - pageBounds.top);
+                return {
+                    x: left / pageBounds.width,
+                    y: top / pageBounds.height,
+                    width: Math.max(0, right - left) / pageBounds.width,
+                    height: Math.max(0, bottom - top) / pageBounds.height,
+                };
+            })
+            .filter((rect) => rect.width > 0 && rect.height > 0);
+        rects.splice(100);
+
+        const position = {rects};
+        if (start && end) {
+            position.start = start.endpoint;
+            position.end = end.endpoint;
+        }
+        return position;
+    };
+
+    const openReferenceComposer = (kind, selectedText = '', position = {}) => {
+        pendingReference = {
+            kind,
+            page_number: currentPage,
+            selected_text: selectedText,
+            position,
+        };
+        referenceContext.textContent = `${kind === 'page' ? 'Page' : 'Passage'} · ${reader.dataset.pdfName} · page ${currentPage}`;
+        referencePreview.textContent = selectedText;
+        referencePreview.hidden = !selectedText;
+        referenceLabel.value = '';
+        referenceError.hidden = true;
+        referenceNotice.hidden = true;
+        referenceComposer.hidden = false;
+        referenceLabel.focus();
+    };
+
+    const appendReference = (reference) => {
+        const item = document.createElement('li');
+        item.className = 'reader-reference-item';
+        const link = document.createElement('a');
+        link.href = reference.url;
+
+        const title = document.createElement('span');
+        title.className = 'reader-reference-item-title';
+        title.textContent = reference.label || `${reference.kind === 'page' ? 'Page' : 'Passage'} · page ${reference.page_number}`;
+        const metadata = document.createElement('span');
+        metadata.className = 'reader-reference-item-meta';
+        metadata.textContent = `${reference.kind === 'page' ? 'Page' : 'Passage'} · page ${reference.page_number}`;
+        link.append(title, metadata);
+        if (reference.selected_text) {
+            const excerpt = document.createElement('span');
+            excerpt.className = 'reader-reference-excerpt';
+            excerpt.textContent = reference.selected_text;
+            link.append(excerpt);
+        }
+        item.append(link);
+        referenceList.prepend(item);
+        referenceCount.textContent = String(Number(referenceCount.textContent) + 1);
+        referenceEmpty.hidden = true;
+        reader.querySelector('.reader-references').open = true;
+    };
+
+    const readCsrfToken = () => referenceForm.querySelector('[name=csrfmiddlewaretoken]').value;
+
+    referenceForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (!pendingReference) return;
+        referenceSubmitButton.disabled = true;
+        referenceError.hidden = true;
+        try {
+            const response = await fetch(reader.dataset.referenceSaveUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': readCsrfToken(),
+                },
+                body: JSON.stringify({
+                    ...pendingReference,
+                    label: referenceLabel.value,
+                }),
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || 'Could not save this reference.');
+            appendReference(result.reference);
+            referenceComposer.hidden = true;
+            pendingReference = null;
+            window.getSelection()?.removeAllRanges();
+        } catch (error) {
+            referenceError.textContent = error.message || 'Could not save this reference.';
+            referenceError.hidden = false;
+        } finally {
+            referenceSubmitButton.disabled = false;
+        }
+    });
+
+    const closeReferenceComposer = () => {
+        referenceComposer.hidden = true;
+        pendingReference = null;
+        referenceError.hidden = true;
+    };
+
+    pageReferenceButton.addEventListener('click', () => {
+        openReferenceComposer('page');
+    });
+    cancelReferenceButton.addEventListener('click', closeReferenceComposer);
+
+    const capturePassageSelection = (event) => {
+        if (event.type === 'mouseup' && !pageContainer.contains(event.target)) return;
+        if (referenceComposer.contains(event.target)) return;
+        const selection = window.getSelection();
+        if (!selection || selection.isCollapsed || selection.rangeCount !== 1) return;
+        const range = selection.getRangeAt(0);
+        if (!pageContainer.contains(range.commonAncestorContainer)) return;
+        const selectedText = selection.toString().trim();
+        if (!selectedText) return;
+        if (selectedText.length > 5000) {
+            referenceNotice.textContent = 'Select a passage of 5,000 characters or fewer to save it.';
+            referenceNotice.hidden = false;
+            return;
+        }
+        openReferenceComposer('passage', selectedText, rangePosition(range));
+    };
+
+    reader.addEventListener('mouseup', (event) => {
+        window.setTimeout(() => capturePassageSelection(event), 0);
+    });
+    reader.addEventListener('keyup', (event) => {
+        if (event.key === 'Shift' || event.key.startsWith('Arrow')) {
+            window.setTimeout(() => capturePassageSelection(event), 0);
+        }
+    });
+    reader.addEventListener('touchend', (event) => {
+        window.setTimeout(() => capturePassageSelection(event), 0);
+    });
+
+    const findReferenceRange = (reference) => {
+        const position = reference.position || {};
+        if (position.start && position.end) {
+            const startSpan = textItemSpans.get(position.start.item_index);
+            const endSpan = textItemSpans.get(position.end.item_index);
+            const startNode = startSpan?.firstChild;
+            const endNode = endSpan?.firstChild;
+            if (
+                startNode?.nodeType === Node.TEXT_NODE
+                && endNode?.nodeType === Node.TEXT_NODE
+                && position.start.offset <= startNode.textContent.length
+                && position.end.offset <= endNode.textContent.length
+            ) {
+                const range = document.createRange();
+                range.setStart(startNode, position.start.offset);
+                range.setEnd(endNode, position.end.offset);
+                if (normalizeQuote(range.toString()) === normalizeQuote(reference.selected_text)) {
+                    return range;
+                }
+            }
+        }
+
+        const entries = Array.from(textItemSpans.entries()).sort((a, b) => a[0] - b[0]);
+        const textNodes = [];
+        let combinedText = '';
+        entries.forEach(([, span]) => {
+            const node = span.firstChild;
+            if (!node || node.nodeType !== Node.TEXT_NODE) return;
+            textNodes.push({node, start: combinedText.length, end: combinedText.length + node.textContent.length});
+            combinedText += node.textContent;
+        });
+        const excerptStart = combinedText.indexOf(reference.selected_text);
+        if (excerptStart === -1) return null;
+        const excerptEnd = excerptStart + reference.selected_text.length;
+        const start = textNodes.find((entry) => excerptStart >= entry.start && excerptStart < entry.end);
+        const end = textNodes.find((entry) => excerptEnd > entry.start && excerptEnd <= entry.end);
+        if (!start || !end) return null;
+        const range = document.createRange();
+        range.setStart(start.node, excerptStart - start.start);
+        range.setEnd(end.node, excerptEnd - end.start);
+        return range;
+    };
+
+    const drawReferenceHighlight = (range) => {
+        referenceLayer.replaceChildren();
+        const pageBounds = pageContainer.getBoundingClientRect();
+        for (const rect of range.getClientRects()) {
+            if (!rect.width || !rect.height) continue;
+            const marker = document.createElement('span');
+            marker.className = 'pdf-reference-highlight';
+            marker.style.left = `${rect.left - pageBounds.left}px`;
+            marker.style.top = `${rect.top - pageBounds.top}px`;
+            marker.style.width = `${rect.width}px`;
+            marker.style.height = `${rect.height}px`;
+            referenceLayer.append(marker);
+        }
+    };
+
+    const restoreInitialReference = async () => {
+        if (!initialReference) return;
+        activeReference = initialReference;
+        const originalPage = initialReference.page_number;
+        currentPage = Math.min(pdfDocument.numPages, Math.max(1, originalPage));
+        await renderPage();
+        if (initialReference.is_stale) {
+            const excerpt = initialReference.selected_text
+                ? ` Saved excerpt: “${initialReference.selected_text}”`
+                : '';
+            referenceNotice.textContent = `This PDF was replaced after the reference was saved. Showing page ${currentPage}; the original reference was on page ${originalPage}. Review its saved location before relying on it.${excerpt}`;
+            referenceNotice.hidden = false;
+            return;
+        }
+        if (initialReference.kind === 'passage') {
+            const passageRange = findReferenceRange(initialReference);
+            if (passageRange) {
+                drawReferenceHighlight(passageRange);
+            } else {
+                referenceNotice.textContent = `Opened page ${currentPage}, but could not relocate the saved passage. Saved excerpt: “${initialReference.selected_text}”`;
+                referenceNotice.hidden = false;
+            }
         }
     };
 
@@ -267,7 +556,11 @@ if (reader) {
         pdfjsLib.GlobalWorkerOptions.workerSrc = `${PDFJS_BASE_URL}/pdf.worker.min.mjs`;
         pdfDocument = await pdfjsLib.getDocument(reader.dataset.pdfUrl).promise;
         pageCount.textContent = String(pdfDocument.numPages);
-        await renderPage();
+        if (initialReference) {
+            await restoreInitialReference();
+        } else {
+            await renderPage();
+        }
     }).catch((error) => {
         showError(`Unable to open this PDF. ${error.message}`);
     });

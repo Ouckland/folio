@@ -1,10 +1,10 @@
 # Folio — Implementation Tracker
 
-## Current Phase: Phase 3 — Spatial Library Canvas
+## Current Phase: Phase 4A — Page and Passage References
 
-**Objective:** Present owned libraries as canvas-first projects, persist each project's canvas state, and provide a coherent, responsive Folio product shell.
+**Objective:** Save authenticated, source-aware references to PDF pages and selected passages, and reopen those locations reliably.
 
-Phase 1 and Phase 2 are implemented. Phase 3 is in progress; interactive document connections and final signed-in browser verification remain outstanding.
+Phase 1 and Phase 2 are implemented. Phase 3's core workspace is in place, with interactive document connections and final signed-in browser verification still outstanding. Phase 4A implements page and passage references; Phase 4B has not started.
 
 ---
 
@@ -271,3 +271,26 @@ Status: Pending
 - [ ] Add interactive document-to-document connections.
 - [ ] Run the final full-suite and migration checks after the UI changes.
 - [ ] Complete signed-in browser verification; public marketing layout and mobile navigation have been checked, but the authenticated shell still needs direct browser interaction checks.
+
+## Phase 4A — Page and Passage References
+
+### Data and integrity
+- [x] Add `DocumentReference` for page and passage references, storing the source document, creator, page, optional label, excerpt, location data, revision, and creation time.
+- [x] Derive project ownership from the referenced `Document` instead of adding a duplicate library relationship.
+- [x] Increment `Document.file_revision` on successful replacement and identify references from previous revisions as needing review.
+- [x] Cascade references on document deletion.
+- [x] Validate page bounds, reference kind, selected-text length, and location payload server-side.
+
+### Reader and navigation
+- [x] Add an accessible contextual composer for page and selected-passage references.
+- [x] Capture PDF.js text-item offsets and normalized page-relative selection geometry where available.
+- [x] List saved references in the reader and link to that list from document actions.
+- [x] Open references at their saved page, attempt passage highlighting, and retain an excerpt fallback.
+- [x] Show replacement warnings and preserve old excerpts rather than silently treating them as content in the replacement PDF.
+- [x] Keep document ownership checks on reference creation and navigation.
+
+### Verification
+- [x] Test page/passage creation, persistence, route rendering, invalid pages/locations/text, access control, replacement staleness, and deletion cascades.
+- [x] Run focused document/reference tests, Django system checks, migration checks, and JavaScript syntax validation.
+- [x] Run the complete project test suite and verify passage selection, reference creation/navigation, and responsive reader layout at desktop and mobile sizes.
+- No new dependencies or environment variables are required.

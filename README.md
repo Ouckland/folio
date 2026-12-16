@@ -137,6 +137,12 @@ Authenticated project, document, reader, workspace, and account-settings pages s
 
 Konva.js 9.3.18 is loaded from jsDelivr; PDF.js continues to render PDFs separately from the canvas. No additional environment variables are required. The browser needs access to both CDNs.
 
+### Phase 4A — Page and passage references
+
+In the PDF reader, save a reference to the current page or select text to save a passage reference. Each reference keeps its document page, optional label, excerpt, and available text-layer offsets and page-relative selection bounds. Saved references are listed in the reader and can be reopened at their original page; passage highlights are restored when the saved location still matches.
+
+References inherit ownership from their document and are available only through authenticated, ownership-checked routes. Replacing a PDF marks its existing references as needing review and preserves their excerpts; deleting the document removes its references. This phase adds no environment variables or frontend dependencies.
+
 ### Tests
 
 ```powershell

@@ -85,12 +85,14 @@ def replace_document_file(*, document, uploaded_file, page_count):
             document.file_size = uploaded_file.size
             document.page_count = page_count
             document.processing_status = Document.ProcessingStatus.COMPLETED
+            document.file_revision += 1
             document.save(update_fields=[
                 'file',
                 'original_filename',
                 'file_size',
                 'page_count',
                 'processing_status',
+                'file_revision',
                 'updated_at',
             ])
     except Exception:
