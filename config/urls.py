@@ -18,13 +18,14 @@ from django.contrib import admin
 from django.urls import include, path
 from django.conf import settings
 from django.conf.urls.static import static
-from accounts.views import login_view
+from accounts.views import login_view, signup_view
 from libraries.views import dashboard
 from config.views import about, home, how_it_works
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('accounts/login/', login_view, name='account_login'),
+    path('accounts/signup/', signup_view, name='account_signup'),
     path('accounts/', include('allauth.urls')),
     path('', home, name='home'),
     path('how-it-works/', how_it_works, name='how_it_works'),

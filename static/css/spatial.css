@@ -112,10 +112,10 @@
 .how-page .marketing-footer { left: 100px; top: 1770px; }
 .about-page .marketing-footer { left: 900px; top: 2130px; }
 .home-page .marketing-footer { left: 180px; top: 2260px; }
-.signin-page .marketing-footer { left: 120px; top: 850px; width: 1300px; min-height: 120px; }
+.signin-page .marketing-footer { left: 0; top: 880px; width: 520px; min-height: 120px; }
 
 /* Sign-in belongs to the same camera-controlled canvas */
-.signin-composition { position: absolute; left: 430px; top: 180px; width: 740px; height: 620px; display: grid; place-items: center; background-image: linear-gradient(rgba(227,224,216,.45) 1px, transparent 1px), linear-gradient(90deg, rgba(227,224,216,.45) 1px, transparent 1px); background-size: 56px 56px; }
+.signin-composition { position: absolute; left: 0; top: 80px; width: 520px; height: 760px; display: grid; place-items: center; background-image: linear-gradient(rgba(227,224,216,.45) 1px, transparent 1px), linear-gradient(90deg, rgba(227,224,216,.45) 1px, transparent 1px); background-size: 56px 56px; }
 .signin-wordmark { position: absolute; left: 0; top: 0; }
 .signin-card { width: 440px; }
 
@@ -125,6 +125,7 @@
     .spatial-statement h1, .spatial-statement h2 { font-size: 72px; }
     .world-document { width: 240px; height: 290px; }
     .editorial-object { width: 360px; }
+    .signin-card { width: 480px; padding: 24px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

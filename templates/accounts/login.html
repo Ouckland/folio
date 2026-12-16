@@ -1,19 +1,68 @@
 {% extends "marketing/base.html" %}
-{% block title %}Sign in — Folio{% endblock %}
+{% load socialaccount %}
+{% block title %}Sign in or create an account — Folio{% endblock %}
 {% block page_class %}signin-page{% endblock %}
 {% block main_class %}marketing-main signin-main{% endblock %}
-{% block world_dimensions %}data-world-width="1600" data-world-height="1010"{% endblock %}
+{% block world_dimensions %}data-world-width="520" data-world-height="1050"{% endblock %}
 {% block content %}
 <section class="signin-composition">
     <a class="wordmark signin-wordmark" href="{% url 'home' %}">folio.</a>
-    <div class="signin-card" aria-labelledby="signin-title">
+    <div class="signin-card">
         <p class="section-label">Welcome to Folio</p>
-        <h1 id="signin-title">Continue your work.</h1>
-        <p>Sign in with Google to open your personal learning libraries.</p>
-        <a class="google-button" href="{% url 'google_login' %}">
-            <span aria-hidden="true">G</span>
-            Continue with Google
-        </a>
+        <div class="auth-tabs" role="tablist" aria-label="Choose an authentication option">
+            <a href="{% url 'account_login' %}{% if redirect_field_value %}?{{ redirect_field_name }}={{ redirect_field_value|urlencode }}{% endif %}" id="sign-in-tab" role="tab" data-auth-tab="login"
+               aria-controls="sign-in-panel" aria-selected="{% if auth_mode == 'login' %}true{% else %}false{% endif %}"
+               tabindex="{% if auth_mode == 'login' %}0{% else %}-1{% endif %}">Sign In</a>
+            <a href="{% url 'account_signup' %}{% if redirect_field_value %}?{{ redirect_field_name }}={{ redirect_field_value|urlencode }}{% endif %}" id="create-account-tab" role="tab" data-auth-tab="signup"
+               aria-controls="create-account-panel" aria-selected="{% if auth_mode == 'signup' %}true{% else %}false{% endif %}"
+               tabindex="{% if auth_mode == 'signup' %}0{% else %}-1{% endif %}">Create Account</a>
+        </div>
+
+        {% if google_login_enabled %}
+            <div class="auth-provider">
+                <span>Or continue with</span>
+                <a class="google-button" href="{% provider_login_url 'google' process='login' next=redirect_field_value %}">
+                    <span aria-hidden="true">G</span>
+                    Continue with Google
+                </a>
+            </div>
+        {% endif %}
+
+        <section id="sign-in-panel" class="auth-panel" role="tabpanel" aria-labelledby="sign-in-tab"
+                 data-auth-panel="login" {% if auth_mode != 'login' %}hidden{% endif %}>
+            <h1>Continue your work.</h1>
+            <p>Sign in to open your personal learning libraries.</p>
+            <form method="post" action="{% url 'account_login' %}" class="auth-form">
+                {% csrf_token %}
+                {% if redirect_field_value %}
+                <input type="hidden" name="{{ redirect_field_name }}" value="{{ redirect_field_value }}">
+                {% endif %}
+                {{ login_form.non_field_errors }}
+                {% include "accounts/_auth_fields.html" with form=login_form %}
+                <button class="button button-primary auth-submit" type="submit">Sign In</button>
+            </form>
+        </section>
+
+        <section id="create-account-panel" class="auth-panel" role="tabpanel" aria-labelledby="create-account-tab"
+                 data-auth-panel="signup" {% if auth_mode != 'signup' %}hidden{% endif %}>
+            <h1>Create your account.</h1>
+            <p>Start building a more connected learning space.</p>
+            <form method="post" action="{% url 'account_signup' %}" class="auth-form">
+                {% csrf_token %}
+                {% if redirect_field_value %}
+                <input type="hidden" name="{{ redirect_field_name }}" value="{{ redirect_field_value }}">
+                {% endif %}
+                {{ signup_form.non_field_errors }}
+                {% include "accounts/_auth_fields.html" with form=signup_form %}
+                <button class="button button-primary auth-submit" type="submit">Create Account</button>
+            </form>
+        </section>
+
+        {% if messages %}
+        <div class="auth-messages" role="status" aria-live="polite">
+            {% for message in messages %}<p>{{ message }}</p>{% endfor %}
+        </div>
+        {% endif %}
         <a class="signin-back" href="{% url 'home' %}">← Back to homepage</a>
     </div>
 </section>

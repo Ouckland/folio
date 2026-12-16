@@ -1,0 +1,15 @@
+{% for field in form %}
+    {% if field.is_hidden %}
+        {{ field }}
+    {% else %}
+    <div class="auth-field{% if field.field.widget.input_type == 'checkbox' %} auth-field-checkbox{% endif %}">
+        <label for="{{ field.id_for_label }}">
+            {% if field.field.widget.input_type == 'checkbox' %}{{ field }}{% endif %}
+            {{ field.label }}
+        </label>
+        {% if field.field.widget.input_type != 'checkbox' %}{{ field }}{% endif %}
+        {% if field.help_text %}<p class="auth-help">{{ field.help_text }}</p>{% endif %}
+        {% for error in field.errors %}<p class="auth-error" role="alert">{{ error }}</p>{% endfor %}
+    </div>
+    {% endif %}
+{% endfor %}

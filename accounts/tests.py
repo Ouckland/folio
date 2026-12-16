@@ -1,8 +1,6 @@
-from django.test import TestCase
-
-# Create your tests here.
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
+from django.urls import reverse
 
 
 class CustomUserTests(TestCase):
@@ -17,3 +15,71 @@ class CustomUserTests(TestCase):
         User = get_user_model()
         with self.assertRaises(ValueError):
             User.objects.create_user('', 'password')
+
+
+class UnifiedAuthenticationPageTests(TestCase):
+    def test_login_and_signup_urls_render_the_unified_page_in_the_requested_mode(self):
+        login_response = self.client.get(reverse('account_login'))
+        signup_response = self.client.get(reverse('account_signup'))
+
+        self.assertEqual(login_response.status_code, 200)
+        self.assertEqual(signup_response.status_code, 200)
+        self.assertTemplateUsed(login_response, 'accounts/login.html')
+        self.assertTemplateUsed(signup_response, 'accounts/login.html')
+        self.assertEqual(login_response.context['auth_mode'], 'login')
+        self.assertEqual(signup_response.context['auth_mode'], 'signup')
+
+    def test_login_validation_errors_remain_on_the_sign_in_mode(self):
+        response = self.client.post(reverse('account_login'), {'login': ''})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['auth_mode'], 'login')
+        self.assertIn('login', response.context['login_form'].errors)
+
+    def test_signup_validation_errors_remain_on_the_create_account_mode(self):
+        response = self.client.post(reverse('account_signup'), {'email': 'not-an-email'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['auth_mode'], 'signup')
+        self.assertIn('email', response.context['signup_form'].errors)
+
+    @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+    def test_valid_signup_uses_allauth_to_create_the_account(self):
+        response = self.client.post(
+            reverse('account_signup'),
+            {'email': 'new-member@example.com'},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(
+            get_user_model().objects.filter(email='new-member@example.com').exists()
+        )
+
+    def test_google_sign_in_is_hidden_when_not_configured(self):
+        response = self.client.get(reverse('account_login'))
+
+        self.assertNotContains(response, 'Continue with Google')
+
+    def test_authenticated_visitors_keep_their_workspace_redirect(self):
+        user = get_user_model().objects.create_user('member@example.com', 'password')
+        self.client.force_login(user)
+
+        for route_name in ('account_login', 'account_signup'):
+            with self.subTest(route_name=route_name):
+                response = self.client.get(reverse(route_name))
+                self.assertRedirects(response, reverse('libraries:dashboard'))
+
+    def test_return_target_is_included_in_both_auth_forms(self):
+        response = self.client.get(reverse('account_login'), {'next': '/libraries/'})
+
+        self.assertEqual(response.context['redirect_field_value'], '/libraries/')
+        self.assertContains(response, 'name="next" value="/libraries/"', count=2)
+
+    @override_settings(SOCIALACCOUNT_PROVIDERS={
+        'google': {'APP': {'client_id': 'test-client-id', 'secret': 'test-secret'}}
+    })
+    def test_google_sign_in_is_available_in_both_auth_modes_when_configured(self):
+        for route_name in ('account_login', 'account_signup'):
+            with self.subTest(route_name=route_name):
+                response = self.client.get(reverse(route_name))
+                self.assertContains(response, 'Continue with Google')
