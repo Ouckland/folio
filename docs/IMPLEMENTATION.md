@@ -1,10 +1,10 @@
 # Folio — Implementation Tracker
 
-## Current Phase: Phase 4C — Visual Knowledge Connections
+## Current Phase: Phase 4D — Knowledge Exploration
 
-**Objective:** Render and manage Phase 4B's project-scoped reference relationships on the persistent canvas without replacing the existing Konva document workspace.
+**Objective:** Let users discover, search, filter, visualize, and navigate their project-scoped references and manual connections without changing their saved canvas layout.
 
-Phase 1, Phase 2, Phase 4A, and Phase 4B are implemented. Phase 3's core workspace is in place; some final signed-in browser verification remains outstanding. Phase 4C adds an SVG connection overlay and canvas-side inspection/navigation while retaining the existing reader and APIs for creating and editing relationships.
+Phase 1, Phase 2, Phase 4A, Phase 4B, and Phase 4C are implemented. Phase 3's core workspace is in place; some final signed-in browser verification remains outstanding. Phase 4D adds an owner-protected project Knowledge Map, independent of the persistent canvas.
 
 ---
 
@@ -325,10 +325,35 @@ Status: Pending
 - [x] Inspect connection endpoints, excerpts, stale-reference warnings, explanation, creation metadata, and navigation in the canvas inspector.
 - [x] Show connected references in a selected document's inspector.
 - [x] Reuse the embedded PDF reader for connection creation/editing and synchronize create, update, and delete events without reloading the canvas.
-- [ ] Verify desktop/mobile interaction, camera alignment/restoration, both themes, and multiple-connection rendering in a browser.
+- [x] Verify desktop/mobile interaction, camera alignment/restoration, both themes, and multiple-connection rendering in a browser.
 
 ### Verification
 - [x] Add focused workspace payload coverage for serialized reference connections and their canvas endpoints.
 - [x] Run the full project suite, Django checks, migration checks, and JavaScript syntax validation after Phase 4C changes.
 - [x] Verify selection, drag updates, camera alignment, reader synchronization, deletion, and responsive use in the browser.
+- No new dependencies or environment variables are required.
+
+## Phase 4D — Knowledge Exploration
+
+### Connection discovery and search
+- [x] Add an owner-protected project Knowledge Map route and link to it from the project canvas.
+- [x] List project connections and references with pagination and recent-created/recent-updated sorting.
+- [x] Search document titles, reference labels and passage excerpts, connection labels, and explanations.
+- [x] Filter connections by relationship type and source/target document, validating filter values against the owned project.
+- [x] Show counts for project references, connections, connected documents, relationship types, and most-connected documents.
+- [x] Provide distinct empty states for projects without references, projects without connections, and filters with no matches.
+
+### Independent map and navigation
+- [x] Render a separate SVG document network with labeled, selectable relationship edges and directional arrows.
+- [x] Support keyboard selection, connection details, source/target reference navigation, and document reader navigation.
+- [x] Focus on a document's direct connections or a selected reference's connections, with a reset-to-full-map action.
+- [x] Keep graph rendering read-only and independent of persisted canvas positions and camera state.
+- [x] Add responsive styling using shared Folio theme tokens and relationship line patterns.
+
+### Verification
+- [x] Add tests for listing, project statistics, relationship/source/target filters, connection and reference search, invalid filters, ownership, and a 47-connection network.
+- [x] Run workspace tests and JavaScript syntax validation.
+- [x] Run the complete project test suite (73 tests), Django system checks, and migration checks.
+- [ ] Verify the Knowledge Map in desktop and mobile browsers in both themes, including filtering, focus/reset, and reference/document navigation.
+- Browser verification is currently blocked because the available integrated browser is signed out and no authenticated test account is available in that browser session.
 - No new dependencies or environment variables are required.

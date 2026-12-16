@@ -118,6 +118,162 @@ class WorkspaceTests(TestCase):
             CanvasItem.objects.get(document=second_document).pk,
         )
 
+    def test_knowledge_explorer_lists_connections_references_and_project_statistics(self):
+        second_document = Document.objects.create(
+            library=self.library,
+            title='Second paper',
+            original_filename='second.pdf',
+            file_size=128,
+            page_count=2,
+        )
+        source = self.create_reference(kind=DocumentReference.Kind.PASSAGE)
+        target = self.create_reference(second_document)
+        created = self.post_connection(
+            source,
+            target,
+            relationship_type=CanvasConnection.RelationshipType.EXPLAINS,
+            label='Evidence connection',
+            explanation='A searchable connection explanation.',
+        )
+        self.assertEqual(created.status_code, 201)
+
+        response = self.client.get(
+            reverse('libraries:knowledge', kwargs={'pk': self.library.pk})
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'workspace/knowledge.html')
+        self.assertEqual(response.context['connection_count'], 1)
+        self.assertEqual(response.context['reference_count'], 2)
+        self.assertEqual(response.context['connected_document_count'], 2)
+        self.assertEqual(len(response.context['network_connections']), 1)
+        self.assertEqual(len(response.context['reference_payloads']), 2)
+        self.assertEqual(
+            response.context['most_connected_documents'][0]['connection_count'],
+            1,
+        )
+        self.assertContains(response, 'Evidence connection')
+        self.assertContains(response, 'A searchable connection explanation.')
+
+    def test_knowledge_explorer_filters_connections_and_searches_references(self):
+        second_document = Document.objects.create(
+            library=self.library,
+            title='Second paper',
+            original_filename='second.pdf',
+            page_count=2,
+        )
+        source = self.create_reference(kind=DocumentReference.Kind.PASSAGE)
+        target = self.create_reference(second_document)
+        self.assertEqual(
+            self.post_connection(
+                source,
+                target,
+                relationship_type=CanvasConnection.RelationshipType.EXPLAINS,
+                label='Evidence label',
+                explanation='Distinctive comparison text.',
+            ).status_code,
+            201,
+        )
+        self.assertEqual(
+            self.post_connection(
+                source,
+                target,
+                relationship_type=CanvasConnection.RelationshipType.CAUSES,
+                label='Cause label',
+            ).status_code,
+            201,
+        )
+
+        filtered = self.client.get(
+            reverse('libraries:knowledge', kwargs={'pk': self.library.pk}),
+            {
+                'relationship_type': CanvasConnection.RelationshipType.EXPLAINS,
+                'source_document': self.document.pk,
+                'target_document': second_document.pk,
+            },
+        )
+        searched_connection = self.client.get(
+            reverse('libraries:knowledge', kwargs={'pk': self.library.pk}),
+            {'q': 'Distinctive comparison text'},
+        )
+        searched_reference = self.client.get(
+            reverse('libraries:knowledge', kwargs={'pk': self.library.pk}),
+            {'q': 'A useful passage'},
+        )
+
+        self.assertEqual(filtered.status_code, 200)
+        self.assertEqual(filtered.context['filtered_count'], 1)
+        self.assertEqual(
+            filtered.context['connections'][0].relationship_type,
+            CanvasConnection.RelationshipType.EXPLAINS,
+        )
+        self.assertEqual(searched_connection.context['filtered_count'], 1)
+        self.assertEqual(searched_reference.context['reference_search_count'], 1)
+
+    def test_knowledge_explorer_rejects_invalid_filters_and_enforces_ownership(self):
+        invalid = self.client.get(
+            reverse('libraries:knowledge', kwargs={'pk': self.library.pk}),
+            {'relationship_type': 'unknown'},
+        )
+        self.client.force_login(self.other_user)
+        forbidden = self.client.get(
+            reverse('libraries:knowledge', kwargs={'pk': self.library.pk})
+        )
+
+        self.assertEqual(invalid.status_code, 400)
+        self.assertContains(invalid, 'Choose a valid relationship type.', status_code=400)
+        self.assertEqual(forbidden.status_code, 404)
+
+    def test_knowledge_explorer_handles_a_larger_project_network(self):
+        documents = [
+            Document(
+                library=self.library,
+                title=f'Network document {index:02d}',
+                original_filename=f'network-{index:02d}.pdf',
+                page_count=2,
+            )
+            for index in range(48)
+        ]
+        Document.objects.bulk_create(documents)
+        documents = list(
+            Document.objects.filter(
+                library=self.library,
+                original_filename__startswith='network-',
+            ).order_by('original_filename')
+        )
+        references = DocumentReference.objects.bulk_create([
+            DocumentReference(
+                document=document,
+                created_by=self.owner,
+                kind=DocumentReference.Kind.PAGE,
+                page_number=1,
+            )
+            for document in documents
+        ])
+        CanvasConnection.objects.bulk_create([
+            CanvasConnection(
+                library=self.library,
+                source_reference=references[index],
+                target_reference=references[index + 1],
+                relationship_type=(
+                    CanvasConnection.RelationshipType.CAUSES
+                    if index % 2 else CanvasConnection.RelationshipType.RELATED_TO
+                ),
+                created_by=self.owner,
+            )
+            for index in range(len(references) - 1)
+        ])
+
+        response = self.client.get(
+            reverse('libraries:knowledge', kwargs={'pk': self.library.pk})
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['connection_count'], 47)
+        self.assertEqual(len(response.context['network_connections']), 47)
+        self.assertEqual(response.context['connected_document_count'], 48)
+        self.assertEqual(response.context['connection_page'].paginator.count, 47)
+
     def test_new_canvas_documents_receive_spread_out_positions(self):
         second_document = Document.objects.create(
             library=self.library,

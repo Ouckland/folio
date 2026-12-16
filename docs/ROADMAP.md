@@ -152,9 +152,31 @@ Build directly on the Phase 4A reference foundation. Connections are user-author
 - Users can inspect and navigate both references and update or delete connections.
 - Reader changes update the canvas, and desktop/mobile and dark/light themes remain usable.
 
+**Status:** Implemented; see `docs/IMPLEMENTATION.md` for verification.
+
+### Phase 4D — Knowledge Exploration
+
+**Objective:** Help users discover, search, visualize, filter, and navigate their manually created project knowledge network without changing their saved canvas layout.
+
+#### Planned work
+- Provide an owner-protected project view of reference connections with search across document titles, reference labels and passages, connection labels, and explanations.
+- Filter connections by relationship type and source or target document; sort by recent creation or update.
+- Show project reference, connection, connected-document, and relationship-type statistics.
+- Display an independent, keyboard-accessible knowledge map with document nodes, labeled relationship edges, and selectable detail panels.
+- Focus the map on a document's direct connections or a selected reference's connections, and navigate back to the source documents and references.
+- Keep exploration separate from and read-only with respect to the saved canvas arrangement.
+- Provide useful empty states, pagination, responsive layouts, and both-theme support.
+
+#### Completion criteria
+- Users can search, filter, and browse saved connections and references in their project.
+- Users can inspect the network, focus documents or references, and navigate to source content.
+- Statistics reflect project data; unauthorized project access is rejected.
+- Exploration does not change canvas positions or camera state.
+- Large networks remain usable and exploration works on desktop and mobile in both themes.
+
 **Status:** In progress; see `docs/IMPLEMENTATION.md` for verification.
 
-### Phase 4D — AI Learning and Cross-Document Intelligence
+### Phase 4E — AI Learning and Cross-Document Intelligence
 
 #### Planned work
 - Extract PDF text page by page.
@@ -166,9 +188,8 @@ Build directly on the Phase 4A reference foundation. Connections are user-author
 - Generate source-grounded answers.
 - Implement clickable document and page citations.
 
-### Completion criteria
-- AI can answer questions about individual PDFs.
-- AI can answer questions across a library.
+#### Completion criteria
+- AI can answer questions about individual PDFs and across a library.
 - Users can compare selected pages from different documents.
 - Answers reference the correct source documents and pages.
 - Citations navigate to the relevant page.
@@ -218,8 +239,9 @@ These can be reconsidered after the core product is working.
 | Phase 3 — Spatial Canvas | In progress |
 | Phase 4A — Page and Passage References | Implemented |
 | Phase 4B — Manual Knowledge Connections | Implemented |
-| Phase 4C — Visual Knowledge Connections | In progress |
-| Phase 4D — AI Intelligence | Not started |
+| Phase 4C — Visual Knowledge Connections | Implemented |
+| Phase 4D — Knowledge Exploration | In progress |
+| Phase 4E — AI Intelligence | Not started |
 | Phase 5 — Product Polish and Extended Canvas Tools | Not started |
 
-**Current focus:** Complete and verify Phase 4C visual connections. Connections remain user-created; AI-generated relationships are not part of this phase.
+**Current focus:** Complete and verify Phase 4D knowledge exploration. Relationships remain user-created; AI-generated relationships are not part of this phase.

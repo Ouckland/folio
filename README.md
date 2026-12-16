@@ -151,6 +151,10 @@ Connect saved page and passage references within a project using Related to, Exp
 
 Saved reference relationships appear as selectable, labeled SVG connectors between their documents on the spatial canvas. Connectors track document movement and the persisted camera view without storing duplicate line coordinates. The workspace inspector shows both reference locations, passage excerpts, stale-PDF warnings, relationship details, and navigation actions; selected documents also list their connected references. Create and edit workflows remain in the embedded PDF reader, which synchronizes changes to the canvas without a reload. No frontend dependencies or environment variables are added.
 
+### Phase 4D — Knowledge exploration
+
+Open **Knowledge map** from a project canvas to search and filter manual connections by relationship type and source or target document, and find document titles, reference labels and passages, connection labels, and explanations. The independent map shows project documents and their labeled relationships, with connection details and navigation back to source references. Project statistics summarize references, connections, connected documents, and relationship types. The map can focus on a document or reference and does not change saved canvas positions or camera state. Relationships remain user-created; AI-generated connections are not included.
+
 ### Tests
 
 ```powershell

@@ -4,9 +4,12 @@ import math
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Count, Q
 from django.http import JsonResponse
+from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
+from django.utils.http import urlencode
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from documents.models import Document, DocumentReference
@@ -155,6 +158,229 @@ def _connection_payload(connection, embedded=False):
             kwargs={'pk': connection.library_id, 'connection_id': connection.pk},
         ) + ('?embed=1&workspace=1' if embedded else ''),
     }
+
+
+@login_required
+@require_GET
+def knowledge_explorer(request, pk):
+    library = get_object_or_404(Library, pk=pk, owner=request.user)
+    documents = list(
+        Document.objects.filter(library=library)
+        .annotate(reference_count=Count('references'))
+        .order_by('title', 'pk')
+    )
+    document_ids = {document.pk for document in documents}
+    filter_errors = []
+    selected_filters = {}
+
+    for parameter in ('source_document', 'target_document'):
+        raw_value = request.GET.get(parameter, '')
+        if not raw_value:
+            selected_filters[parameter] = ''
+            continue
+        try:
+            document_id = int(raw_value)
+        except (TypeError, ValueError):
+            filter_errors.append(f'Choose a valid {parameter.replace("_", " ")}.')
+            selected_filters[parameter] = ''
+            continue
+        if document_id not in document_ids:
+            filter_errors.append(f'The selected {parameter.replace("_", " ")} is unavailable.')
+            selected_filters[parameter] = ''
+            continue
+        selected_filters[parameter] = str(document_id)
+
+    relationship_type = request.GET.get('relationship_type', '')
+    relationship_types = dict(CanvasConnection.RelationshipType.choices)
+    if relationship_type and relationship_type not in relationship_types:
+        filter_errors.append('Choose a valid relationship type.')
+        relationship_type = ''
+
+    query = request.GET.get('q', '').strip()
+    if len(query) > 200:
+        filter_errors.append('Search terms must be 200 characters or fewer.')
+        query = query[:200]
+
+    sort_order = request.GET.get('sort', 'updated')
+    if sort_order not in {'updated', 'created'}:
+        filter_errors.append('Choose a valid sort order.')
+        sort_order = 'updated'
+
+    project_connections = CanvasConnection.objects.filter(
+        library=library,
+        source_reference__isnull=False,
+        target_reference__isnull=False,
+        source_reference__document__library=library,
+        target_reference__document__library=library,
+    )
+    connection_count = project_connections.count()
+    relationship_distribution = [
+        {
+            'value': row['relationship_type'],
+            'label': relationship_types[row['relationship_type']],
+            'count': row['total'],
+        }
+        for row in project_connections.values('relationship_type')
+        .annotate(total=Count('pk'))
+        .order_by('relationship_type')
+    ]
+
+    connection_document_counts = {}
+    for source_document_id, target_document_id in project_connections.values_list(
+        'source_reference__document_id',
+        'target_reference__document_id',
+    ):
+        for document_id in {source_document_id, target_document_id}:
+            connection_document_counts[document_id] = (
+                connection_document_counts.get(document_id, 0) + 1
+            )
+
+    document_payloads = []
+    for document in documents:
+        document_payloads.append({
+            'id': document.pk,
+            'title': document.title,
+            'reference_count': document.reference_count,
+            'connection_count': connection_document_counts.get(document.pk, 0),
+            'reader_url': reverse(
+                'documents:reader',
+                kwargs={'library_id': library.pk, 'document_id': document.pk},
+            ),
+        })
+    documents_by_id = {document['id']: document for document in document_payloads}
+    most_connected_documents = sorted(
+        (
+            documents_by_id[document_id]
+            for document_id in connection_document_counts
+        ),
+        key=lambda document: (-document['connection_count'], document['title'].casefold()),
+    )[:5]
+
+    filtered_connections = project_connections.select_related(
+        'source_reference__document',
+        'target_reference__document',
+    )
+    if relationship_type:
+        filtered_connections = filtered_connections.filter(
+            relationship_type=relationship_type,
+        )
+    if selected_filters['source_document']:
+        filtered_connections = filtered_connections.filter(
+            source_reference__document_id=int(selected_filters['source_document']),
+        )
+    if selected_filters['target_document']:
+        filtered_connections = filtered_connections.filter(
+            target_reference__document_id=int(selected_filters['target_document']),
+        )
+    if query:
+        filtered_connections = filtered_connections.filter(
+            Q(label__icontains=query)
+            | Q(explanation__icontains=query)
+            | Q(source_reference__label__icontains=query)
+            | Q(source_reference__selected_text__icontains=query)
+            | Q(source_reference__document__title__icontains=query)
+            | Q(target_reference__label__icontains=query)
+            | Q(target_reference__selected_text__icontains=query)
+            | Q(target_reference__document__title__icontains=query)
+        ).distinct()
+    filtered_connections = filtered_connections.order_by(
+        '-updated_at' if sort_order == 'updated' else '-created_at',
+        '-pk',
+    )
+    filtered_count = filtered_connections.count()
+
+    connection_page = Paginator(filtered_connections, 30).get_page(
+        request.GET.get('page', 1)
+    )
+    reference_queryset = DocumentReference.objects.filter(
+        document__library=library,
+    ).select_related('document').order_by('-created_at', '-pk')
+    if query:
+        reference_queryset = reference_queryset.filter(
+            Q(label__icontains=query)
+            | Q(selected_text__icontains=query)
+            | Q(document__title__icontains=query)
+        )
+    selected_document_ids = {
+        int(value)
+        for value in selected_filters.values()
+        if value
+    }
+    if selected_document_ids:
+        reference_queryset = reference_queryset.filter(
+            document_id__in=selected_document_ids,
+        )
+    reference_count = DocumentReference.objects.filter(
+        document__library=library,
+    ).count()
+    reference_search_count = reference_queryset.count()
+    reference_page = Paginator(reference_queryset, 30).get_page(
+        request.GET.get('reference_page', 1)
+    )
+
+    def page_url(parameter, page_number):
+        parameters = request.GET.copy()
+        parameters[parameter] = page_number
+        return f'?{urlencode(parameters)}'
+
+    context = {
+        'library': library,
+        'documents': documents,
+        'document_payloads': document_payloads,
+        'connections': connection_page.object_list,
+        'network_connections': [
+            _connection_payload(connection)
+            for connection in filtered_connections
+        ],
+        'connection_page': connection_page,
+        'reference_results': reference_page.object_list,
+        'reference_payloads': [
+            _reference_payload(reference)
+            for reference in reference_page.object_list
+        ],
+        'reference_page': reference_page,
+        'reference_count': reference_count,
+        'connection_count': connection_count,
+        'connected_document_count': len(connection_document_counts),
+        'most_connected_documents': most_connected_documents,
+        'relationship_distribution': relationship_distribution,
+        'relationship_types': CanvasConnection.RelationshipType.choices,
+        'selected_relationship_type': relationship_type,
+        'selected_filters': selected_filters,
+        'query': query,
+        'sort_order': sort_order,
+        'filtered_count': filtered_count,
+        'reference_search_count': reference_search_count,
+        'filter_errors': filter_errors,
+        'filters_active': bool(
+            query
+            or relationship_type
+            or selected_filters['source_document']
+            or selected_filters['target_document']
+        ),
+        'connection_previous_url': (
+            page_url('page', connection_page.previous_page_number())
+            if connection_page.has_previous() else ''
+        ),
+        'connection_next_url': (
+            page_url('page', connection_page.next_page_number())
+            if connection_page.has_next() else ''
+        ),
+        'reference_previous_url': (
+            page_url('reference_page', reference_page.previous_page_number())
+            if reference_page.has_previous() else ''
+        ),
+        'reference_next_url': (
+            page_url('reference_page', reference_page.next_page_number())
+            if reference_page.has_next() else ''
+        ),
+    }
+    return render(
+        request,
+        'workspace/knowledge.html',
+        context,
+        status=400 if filter_errors else 200,
+    )
 
 
 def _parse_connection_payload(request):

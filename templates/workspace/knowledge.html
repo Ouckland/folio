@@ -1,0 +1,287 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Knowledge map · {{ library.name }}{% endblock %}
+{% block shell_label %}Knowledge map{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/knowledge-explorer.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="knowledge-explorer" data-knowledge-explorer>
+    <header class="knowledge-heading">
+        <div>
+            <p class="knowledge-eyebrow">PROJECT / {{ library.pk|stringformat:"03d" }}</p>
+            <h1>Knowledge map<span>.</span></h1>
+            <p>Explore the references and relationships you have connected in {{ library.name }}.</p>
+        </div>
+        <a class="knowledge-back-link" href="{% url 'libraries:detail' pk=library.pk %}">
+            {% include "components/icon.html" with name="panel-left" %}
+            <span>Return to canvas</span>
+        </a>
+    </header>
+
+    <section class="knowledge-statistics" aria-label="Project knowledge statistics">
+        <article class="knowledge-stat">
+            <span>REFERENCES</span>
+            <strong>{{ reference_count }}</strong>
+            <small>Saved pages and passages</small>
+        </article>
+        <article class="knowledge-stat">
+            <span>CONNECTIONS</span>
+            <strong>{{ connection_count }}</strong>
+            <small>User-created relationships</small>
+        </article>
+        <article class="knowledge-stat">
+            <span>CONNECTED DOCUMENTS</span>
+            <strong>{{ connected_document_count }}</strong>
+            <small>Documents in the network</small>
+        </article>
+        <article class="knowledge-stat knowledge-stat-types">
+            <span>RELATIONSHIP TYPES</span>
+            {% if relationship_distribution %}
+            <div class="knowledge-type-distribution">
+                {% for item in relationship_distribution %}
+                <span title="{{ item.label }}: {{ item.count }}">{{ item.label }} <b>{{ item.count }}</b></span>
+                {% endfor %}
+            </div>
+            {% else %}
+            <small>No relationships yet</small>
+            {% endif %}
+        </article>
+    </section>
+
+    <form class="knowledge-filters" method="get" action="{% url 'libraries:knowledge' pk=library.pk %}">
+        <label class="knowledge-search">
+            {% include "components/icon.html" with name="search" %}
+            <span class="visually-hidden">Search documents, references, and connections</span>
+            <input type="search" name="q" value="{{ query }}"
+                   placeholder="Search documents, passages, labels, explanations" maxlength="200">
+        </label>
+        <label>
+            <span>Relationship</span>
+            <select name="relationship_type">
+                <option value="">All types</option>
+                {% for value, label in relationship_types %}
+                <option value="{{ value }}" {% if selected_relationship_type == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>
+            <span>Source document</span>
+            <select name="source_document">
+                <option value="">Any source</option>
+                {% for document in documents %}
+                <option value="{{ document.pk }}" {% if selected_filters.source_document == document.pk|stringformat:"s" %}selected{% endif %}>{{ document.title }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>
+            <span>Target document</span>
+            <select name="target_document">
+                <option value="">Any target</option>
+                {% for document in documents %}
+                <option value="{{ document.pk }}" {% if selected_filters.target_document == document.pk|stringformat:"s" %}selected{% endif %}>{{ document.title }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>
+            <span>Recent</span>
+            <select name="sort">
+                <option value="updated" {% if sort_order == "updated" %}selected{% endif %}>Recently updated</option>
+                <option value="created" {% if sort_order == "created" %}selected{% endif %}>Recently created</option>
+            </select>
+        </label>
+        <button class="knowledge-apply-button" type="submit">Apply filters</button>
+        {% if filters_active %}
+        <a class="knowledge-clear-link" href="{% url 'libraries:knowledge' pk=library.pk %}">Clear</a>
+        {% endif %}
+    </form>
+
+    {% if filter_errors %}
+    <div class="knowledge-filter-errors" role="alert">
+        {% for error in filter_errors %}<p>{{ error }}</p>{% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="knowledge-explore-grid">
+        <section class="knowledge-map-panel" aria-labelledby="knowledge-map-heading">
+            <div class="knowledge-panel-heading">
+                <div>
+                    <p class="knowledge-eyebrow">NETWORK / {{ filtered_count }} CONNECTION{{ filtered_count|pluralize:"S" }}</p>
+                    <h2 id="knowledge-map-heading">Explore relationships</h2>
+                </div>
+                <button class="knowledge-reset-focus" type="button" data-reset-focus hidden>Show full map</button>
+            </div>
+            <div class="knowledge-map-scroll" data-knowledge-map-scroll>
+                <svg class="knowledge-map" data-knowledge-map role="group"
+                     aria-label="Interactive map of project documents and knowledge relationships"
+                     viewBox="0 0 1000 640" focusable="false">
+                    <defs>
+                        <marker id="knowledge-map-arrow" viewBox="0 0 10 10"
+                                refX="9" refY="5" markerWidth="6" markerHeight="6"
+                                orient="auto-start-reverse">
+                            <path d="M 0 0 L 10 5 L 0 10 z"></path>
+                        </marker>
+                    </defs>
+                    <g data-map-edges></g>
+                    <g data-map-documents></g>
+                </svg>
+                <div class="knowledge-map-empty" data-knowledge-map-empty {% if network_connections %}hidden{% endif %}>
+                    {% if connection_count %}
+                    <p class="knowledge-eyebrow">NO MATCHING CONNECTIONS</p>
+                    <h3>Try another search or filter.</h3>
+                    <p>The project still has {{ connection_count }} saved connection{{ connection_count|pluralize }}.</p>
+                    {% elif reference_count %}
+                    <p class="knowledge-eyebrow">REFERENCES READY</p>
+                    <h3>Connect references to build your map.</h3>
+                    <p>Open a PDF and connect two saved references to start exploring ideas across your project.</p>
+                    {% else %}
+                    <p class="knowledge-eyebrow">A FRESH KNOWLEDGE SPACE</p>
+                    <h3>Save a page or passage reference.</h3>
+                    <p>References preserve their original place in a PDF and can be connected as your knowledge grows.</p>
+                    {% endif %}
+                    <a href="{% url 'libraries:detail' pk=library.pk %}">Open project canvas</a>
+                </div>
+            </div>
+            <p class="knowledge-map-hint">Select a document to focus its direct connections, or select a line to inspect its references.</p>
+            {% if most_connected_documents %}
+            <div class="knowledge-most-connected">
+                <span>Most connected</span>
+                {% for document in most_connected_documents %}
+                <button type="button" data-focus-document="{{ document.id }}">
+                    {{ document.title }} <b>{{ document.connection_count }}</b>
+                </button>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </section>
+
+        <aside class="knowledge-inspector" aria-label="Knowledge map details">
+            <div class="knowledge-inspector-default" data-explorer-default>
+                <span class="knowledge-inspector-mark" aria-hidden="true">{% include "components/icon.html" with name="sparkles" size=22 %}</span>
+                <p class="knowledge-eyebrow">EXPLORE / CONNECT</p>
+                <h2>Follow an idea.</h2>
+                <p>Select a document, reference, or relationship to focus the map and see where each source came from.</p>
+                <a href="{% url 'libraries:detail' pk=library.pk %}">Open canvas</a>
+            </div>
+
+            <div data-explorer-document hidden>
+                <p class="knowledge-eyebrow">DOCUMENT / <span data-detail-document-count></span> CONNECTIONS</p>
+                <h2 data-detail-document-title></h2>
+                <p class="knowledge-inspector-copy" data-detail-document-references></p>
+                <a class="knowledge-inspector-primary" data-open-document href="#">Open document</a>
+                <h3>Direct connections</h3>
+                <ul class="knowledge-inspector-list" data-document-connections></ul>
+            </div>
+
+            <div data-explorer-connection hidden>
+                <p class="knowledge-eyebrow">RELATIONSHIP</p>
+                <span class="knowledge-relationship-label" data-detail-relationship></span>
+                <h2 data-detail-connection-title></h2>
+                <p class="knowledge-inspector-copy" data-detail-explanation></p>
+                <div class="knowledge-endpoint">
+                    <span>SOURCE</span>
+                    <strong data-detail-source-document></strong>
+                    <small data-detail-source-reference></small>
+                    <blockquote data-detail-source-excerpt hidden></blockquote>
+                    <a data-open-source-reference href="#">Open source reference</a>
+                </div>
+                <div class="knowledge-endpoint">
+                    <span>TARGET</span>
+                    <strong data-detail-target-document></strong>
+                    <small data-detail-target-reference></small>
+                    <blockquote data-detail-target-excerpt hidden></blockquote>
+                    <a data-open-target-reference href="#">Open target reference</a>
+                </div>
+                <p class="knowledge-created-meta" data-detail-connection-created></p>
+            </div>
+
+            <div data-explorer-reference hidden>
+                <p class="knowledge-eyebrow">SAVED REFERENCE</p>
+                <h2 data-detail-reference-title></h2>
+                <p class="knowledge-inspector-copy" data-detail-reference-meta></p>
+                <blockquote class="knowledge-reference-excerpt" data-detail-reference-excerpt hidden></blockquote>
+                <a class="knowledge-inspector-primary" data-open-reference href="#">Open reference</a>
+                <h3>Related connections</h3>
+                <ul class="knowledge-inspector-list" data-reference-connections></ul>
+            </div>
+        </aside>
+    </div>
+
+    <div class="knowledge-results-grid">
+        <section class="knowledge-results-panel" aria-labelledby="connection-results-title">
+            <div class="knowledge-results-heading">
+                <div>
+                    <p class="knowledge-eyebrow">RECENT / {{ filtered_count }}</p>
+                    <h2 id="connection-results-title">Connections</h2>
+                </div>
+                <span>Page {{ connection_page.number }} of {{ connection_page.paginator.num_pages|default:1 }}</span>
+            </div>
+            {% if connections %}
+            <ol class="knowledge-result-list">
+                {% for connection in connections %}
+                <li>
+                    <button class="knowledge-connection-result" type="button"
+                            data-select-connection="{{ connection.pk }}">
+                        <span class="knowledge-result-type">{{ connection.get_relationship_type_display }}</span>
+                        <strong>{{ connection.label|default:"Untitled connection" }}</strong>
+                        <span>{{ connection.source_reference.document.title }} · p. {{ connection.source_reference.page_number }}
+                            {% if connection.is_directional %}→{% else %}↔{% endif %}
+                            {{ connection.target_reference.document.title }} · p. {{ connection.target_reference.page_number }}</span>
+                        {% if connection.explanation %}<small>{{ connection.explanation|truncatechars:130 }}</small>{% endif %}
+                        <small>Updated {{ connection.updated_at|date:"M j, Y · H:i" }}</small>
+                    </button>
+                </li>
+                {% endfor %}
+            </ol>
+            {% else %}
+            <p class="knowledge-results-empty">{% if filters_active %}No connections match these filters.{% else %}Connections you create in the reader will appear here.{% endif %}</p>
+            {% endif %}
+            <nav class="knowledge-pagination" aria-label="Connection result pages">
+                {% if connection_previous_url %}<a href="{{ connection_previous_url }}">Previous</a>{% else %}<span>Previous</span>{% endif %}
+                {% if connection_next_url %}<a href="{{ connection_next_url }}">Next</a>{% else %}<span>Next</span>{% endif %}
+            </nav>
+        </section>
+
+        <section class="knowledge-results-panel" aria-labelledby="reference-results-title">
+            <div class="knowledge-results-heading">
+                <div>
+                    <p class="knowledge-eyebrow">SOURCE / {{ reference_search_count }}</p>
+                    <h2 id="reference-results-title">References</h2>
+                </div>
+                <span>Page {{ reference_page.number }} of {{ reference_page.paginator.num_pages|default:1 }}</span>
+            </div>
+            {% if reference_results %}
+            <ol class="knowledge-result-list">
+                {% for reference in reference_results %}
+                <li>
+                    <button class="knowledge-reference-result" type="button" data-select-reference="{{ reference.pk }}">
+                        <span class="knowledge-result-type">{{ reference.get_kind_display }} · page {{ reference.page_number }}</span>
+                        <strong>{{ reference.display_title }}</strong>
+                        <span>{{ reference.document.title }}{% if reference.is_stale %} · PDF replaced, check source{% endif %}</span>
+                        {% if reference.selected_text %}<small>{{ reference.selected_text|truncatechars:130 }}</small>{% endif %}
+                    </button>
+                </li>
+                {% endfor %}
+            </ol>
+            {% else %}
+            <p class="knowledge-results-empty">{% if filters_active %}No references match this search.{% else %}Saved page and passage references will appear here.{% endif %}</p>
+            {% endif %}
+            <nav class="knowledge-pagination" aria-label="Reference result pages">
+                {% if reference_previous_url %}<a href="{{ reference_previous_url }}">Previous</a>{% else %}<span>Previous</span>{% endif %}
+                {% if reference_next_url %}<a href="{{ reference_next_url }}">Next</a>{% else %}<span>Next</span>{% endif %}
+            </nav>
+        </section>
+    </div>
+</section>
+
+{{ document_payloads|json_script:"knowledge-documents-data" }}
+{{ network_connections|json_script:"knowledge-connections-data" }}
+{{ reference_payloads|json_script:"knowledge-reference-results-data" }}
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{% static 'workspace/js/knowledge.js' %}"></script>
+{% endblock %}

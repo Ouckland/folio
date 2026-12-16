@@ -35,6 +35,9 @@
             <a href="{% url 'documents:library' library_id=library.pk %}" title="Manage PDFs">
                 {% include "components/icon.html" with name="file-text" %}<span>Manage PDFs</span><span class="workspace-nav-count">{{ document_count }}</span>
             </a>
+            <a href="{% url 'libraries:knowledge' pk=library.pk %}" title="Explore project knowledge">
+                {% include "components/icon.html" with name="link" %}<span>Knowledge map</span>
+            </a>
             <a href="{% url 'libraries:edit' pk=library.pk %}" title="Project settings">
                 {% include "components/icon.html" with name="settings" %}<span>Project settings</span>
             </a>
