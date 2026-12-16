@@ -1,0 +1,47 @@
+{% extends "socialaccount/base_entrance.html" %}
+{% load i18n allauth %}
+
+{% block head_title %}
+    {% if process == "connect" %}
+        {% blocktrans with provider.name as provider %}Connect {{ provider }} · Folio{% endblocktrans %}
+    {% else %}
+        {% blocktrans with provider.name as provider %}Continue with {{ provider }} · Folio{% endblocktrans %}
+    {% endif %}
+{% endblock head_title %}
+
+{% block content %}
+    <div class="folio-auth-social">
+        <span class="folio-auth-provider-mark" aria-hidden="true">G</span>
+        <p class="folio-auth-eyebrow">{% trans "Secure account connection" %}</p>
+        {% if process == "connect" %}
+            {% element h1 %}
+                {% blocktrans with provider.name as provider %}Connect {{ provider }} to Folio{% endblocktrans %}
+            {% endelement %}
+            {% element p %}
+                {% blocktrans with provider.name as provider %}You are about to connect your {{ provider }} account to Folio.{% endblocktrans %}
+            {% endelement %}
+        {% else %}
+            {% element h1 %}
+                {% blocktrans with provider.name as provider %}Continue with {{ provider }}{% endblocktrans %}
+            {% endelement %}
+            {% element p %}
+                {% blocktrans with provider.name as provider %}Continue securely to sign in to Folio with your {{ provider }} account.{% endblocktrans %}
+            {% endelement %}
+        {% endif %}
+        <div class="folio-auth-security-note">
+            <span class="folio-auth-security-dot" aria-hidden="true"></span>
+            {% trans "You’ll confirm your account with Google before returning to Folio." %}
+        </div>
+        {% element form method="post" no_visible_fields=True tags="folio-social-confirm" %}
+            {% slot actions %}
+                {% csrf_token %}
+                {% element button type="submit" tags="folio-primary" %}
+                    {% trans "Continue" %}
+                {% endelement %}
+            {% endslot %}
+        {% endelement %}
+        <a class="folio-auth-cancel" href="{% url 'socialaccount_login_cancelled' %}">
+            {% trans "Cancel and return to sign in" %}
+        </a>
+    </div>
+{% endblock content %}

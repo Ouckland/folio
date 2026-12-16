@@ -86,3 +86,75 @@ class UnifiedAuthenticationPageTests(TestCase):
             with self.subTest(route_name=route_name):
                 response = self.client.get(reverse(route_name))
                 self.assertContains(response, 'Continue with Google')
+
+    @override_settings(SOCIALACCOUNT_PROVIDERS={
+        'google': {
+            'APP': {
+                'client_id': 'test-client-id',
+                'secret': 'test-client-secret',
+                'key': '',
+            },
+            'SCOPE': ['profile', 'email'],
+        }
+    })
+    def test_google_login_confirmation_uses_folio_layout_and_keeps_post_flow(self):
+        response = self.client.get('/accounts/google/login/?process=login')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'socialaccount/login.html')
+        self.assertContains(response, 'Continue with Google')
+        self.assertContains(response, 'name="csrfmiddlewaretoken"')
+        self.assertContains(response, 'method="post"')
+        self.assertContains(response, reverse('socialaccount_login_cancelled'))
+        self.assertContains(response, '/static/css/auth.css')
+        self.assertContains(response, 'class="folio-auth-body"')
+        response = self.client.post('/accounts/google/login/?process=login')
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response['Location'].startswith('https://accounts.google.com/'))
+
+    def test_social_login_cancel_and_error_states_use_the_folio_layout(self):
+        cancelled = self.client.get(reverse('socialaccount_login_cancelled'))
+        failed = self.client.get(reverse('socialaccount_login_error'))
+
+        self.assertEqual(cancelled.status_code, 200)
+        self.assertEqual(failed.status_code, 401)
+        self.assertContains(cancelled, 'class="folio-auth-body"')
+        self.assertContains(cancelled, reverse('account_login'))
+        self.assertContains(failed, 'class="folio-auth-body"', status_code=401)
+
+    @override_settings(SOCIALACCOUNT_PROVIDERS={
+        'google': {
+            'APP': {
+                'client_id': 'test-client-id',
+                'secret': 'test-client-secret',
+                'key': '',
+            },
+            'SCOPE': ['profile', 'email'],
+        }
+    })
+    def test_google_callback_validation_errors_keep_allauth_security_and_folio_style(self):
+        response = self.client.get(
+            '/accounts/google/login/callback/?error=access_denied&state=invalid'
+        )
+
+        self.assertEqual(response.status_code, 401)
+        self.assertTemplateUsed(response, 'socialaccount/authentication_error.html')
+        self.assertContains(response, 'class="folio-auth-body"', status_code=401)
+
+    def test_password_reset_states_use_the_folio_auth_layout(self):
+        reset = self.client.get(reverse('account_reset_password'))
+        sent = self.client.get(reverse('account_reset_password_done'))
+        invalid_key = self.client.get(
+            reverse(
+                'account_reset_password_from_key',
+                kwargs={'uidb36': 'invalid', 'key': 'invalid-token'},
+            )
+        )
+
+        self.assertEqual(reset.status_code, 200)
+        self.assertEqual(sent.status_code, 200)
+        self.assertEqual(invalid_key.status_code, 200)
+        for response in (reset, sent, invalid_key):
+            with self.subTest(url=response.request['PATH_INFO']):
+                self.assertContains(response, 'class="folio-auth-body"')
+                self.assertContains(response, '/static/css/auth.css')

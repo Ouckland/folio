@@ -41,6 +41,7 @@
                 {% include "accounts/_auth_fields.html" with form=login_form %}
                 <button class="button button-primary auth-submit" type="submit">Sign In</button>
             </form>
+            <a class="auth-reset-link" href="{% url 'account_reset_password' %}">Forgot your password?</a>
         </section>
 
         <section id="create-account-panel" class="auth-panel" role="tabpanel" aria-labelledby="create-account-tab"

@@ -1,0 +1,16 @@
+{% extends "socialaccount/base_entrance.html" %}
+{% load i18n %}
+
+{% block head_title %}{% trans "Continue securely · Folio" %}{% endblock head_title %}
+
+{% block extra_head %}
+    {{ block.super }}
+    <meta http-equiv="refresh" content="0;URL='{{ redirect_to }}'">
+{% endblock extra_head %}
+
+{% block content %}
+    <p class="folio-auth-eyebrow">{% trans "Secure account connection" %}</p>
+    <h1>{% trans "Returning to Google sign in" %}</h1>
+    <p>{% trans "Folio is continuing your secure sign-in. If you are not redirected, use the button below." %}</p>
+    <p><a class="folio-auth-continue-link" href="{{ redirect_to }}">{% trans "Continue" %}</a></p>
+{% endblock content %}
