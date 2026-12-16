@@ -1,0 +1,33 @@
+{% extends "marketing/base.html" %}
+{% block title %}About — Folio{% endblock %}
+{% block page_class %}about-page{% endblock %}
+{% block main_class %}marketing-main about-main{% endblock %}
+{% block world_dimensions %}data-world-width="2800" data-world-height="2400"{% endblock %}
+{% block content %}
+<section class="about-spatial">
+    <div class="editorial-coordinate"><span>About Folio</span><span>Why this exists</span></div>
+    <svg class="editorial-lines" viewBox="0 0 1440 900" aria-hidden="true"><path d="M180 260 C360 260 460 560 650 560 S980 280 1260 380"/></svg>
+    <article class="about-statement">
+        <p class="section-label">Why Folio exists</p>
+        <h1>Knowledge shouldn’t feel disconnected.</h1>
+    </article>
+    <article class="about-copy">
+        <p class="about-lead">Documents hold arguments, examples, definitions and ideas that become meaningful together.</p>
+        <p>Most tools reduce learning materials to lists. A PDF becomes a file. A lecture becomes a link. A useful idea becomes difficult to find again.</p>
+        <p>Folio explores a different relationship: treat documents as environments that can be arranged, revisited and connected. The aim is not more storage. It is clearer understanding.</p>
+    </article>
+</section>
+<section class="principles-spatial">
+    <header><p class="section-label">Principles</p><h2>A quieter kind of workspace.</h2></header>
+    <div class="principles">
+        <article><span>01</span><h3>Exploration over filing</h3><p>Move through ideas, not only through folders.</p></article>
+        <article><span>02</span><h3>Context over collection</h3><p>Keep documents close to the ideas that give them meaning.</p></article>
+        <article><span>03</span><h3>Intent over novelty</h3><p>Add technology where it clarifies understanding.</p></article>
+    </div>
+</section>
+<section class="editorial-cta">
+    <p class="section-label">Folio is for learning</p>
+    <h2>Make room for better understanding.</h2>
+    <a class="button button-primary" href="{% if user.is_authenticated %}{% url 'libraries:dashboard' %}{% else %}{% url 'account_login' %}{% endif %}">Get started</a>
+</section>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "marketing/base.html" %}
+{% block title %}How it works — Folio{% endblock %}
+{% block page_class %}how-page{% endblock %}
+{% block main_class %}marketing-main how-main{% endblock %}
+{% block world_dimensions %}data-world-width="2800" data-world-height="1950"{% endblock %}
+{% block content %}
+<section class="editorial-spatial">
+    <div class="editorial-coordinate"><span>How it works</span><span>01 — 04</span></div>
+    <svg class="editorial-lines" viewBox="0 0 1440 900" aria-hidden="true"><path d="M120 700 C360 520 430 760 620 580 S880 250 1080 430"/></svg>
+    <article class="editorial-intro">
+        <p class="section-label">The Folio experience</p>
+        <h1>One library.<br>Many ways to see.</h1>
+        <p>Move from a broad collection, into individual documents, and finally into specific ideas.</p>
+    </article>
+    <article class="editorial-object organize-object"><span>01 · Available now</span><h2>Organize</h2><p>Create libraries for courses, subjects and research.</p></article>
+    <article class="editorial-object explore-object"><span>02 · Planned</span><h2>Explore</h2><p>Arrange documents in a spatial workspace.</p></article>
+    <article class="editorial-object understand-object"><span>03 · Planned</span><h2>Understand</h2><p>Navigate documents and individual pages.</p></article>
+    <article class="editorial-object connect-object"><span>04 · Coming soon</span><h2>Connect</h2><p>Discover relationships between ideas.</p></article>
+</section>
+<section class="editorial-cta">
+    <p class="section-label">Start with a library</p>
+    <h2>See the shape of what you know.</h2>
+    <a class="button button-primary" href="{% if user.is_authenticated %}{% url 'libraries:dashboard' %}{% else %}{% url 'account_login' %}{% endif %}">Get started</a>
+</section>
+{% endblock %}

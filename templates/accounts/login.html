@@ -1,16 +1,20 @@
-{% extends "base.html" %}
+{% extends "marketing/base.html" %}
 {% block title %}Sign in — Folio{% endblock %}
+{% block page_class %}signin-page{% endblock %}
+{% block main_class %}marketing-main signin-main{% endblock %}
+{% block world_dimensions %}data-world-width="1600" data-world-height="1010"{% endblock %}
 {% block content %}
-<section class="auth-shell">
-    <div class="auth-card">
-        <a class="brand auth-brand" href="{% url 'home' %}">Folio</a>
-        <p class="eyebrow">Spatial learning workspace</p>
-        <h1>Your knowledge,<br>connected.</h1>
-        <p class="auth-copy">Organize learning materials and build a clearer view of what you know.</p>
+<section class="signin-composition">
+    <a class="wordmark signin-wordmark" href="{% url 'home' %}">folio.</a>
+    <div class="signin-card" aria-labelledby="signin-title">
+        <p class="section-label">Welcome to Folio</p>
+        <h1 id="signin-title">Continue your work.</h1>
+        <p>Sign in with Google to open your personal learning libraries.</p>
         <a class="google-button" href="{% url 'google_login' %}">
-            <span class="google-mark" aria-hidden="true">G</span>
+            <span aria-hidden="true">G</span>
             Continue with Google
         </a>
+        <a class="signin-back" href="{% url 'home' %}">← Back to homepage</a>
     </div>
 </section>
 {% endblock %}

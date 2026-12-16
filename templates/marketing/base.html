@@ -1,0 +1,73 @@
+<!doctype html>
+{% load static %}
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Folio is a spatial learning and knowledge workspace.">
+    <title>{% block title %}Folio — Documents unfold into knowledge{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Serif+Display&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/marketing.css' %}">
+    <link rel="stylesheet" href="{% static 'css/spatial.css' %}">
+    <noscript><style>
+        .arrival-statement h1 span,.spatial-statement,.world-document,.library-region,.reader-object,.ai-region{opacity:1!important;transform:none!important}
+    </style></noscript>
+</head>
+<body class="marketing-body {% block page_class %}{% endblock %}">
+    <header class="marketing-nav" data-marketing-nav>
+        <a class="wordmark" href="{% url 'home' %}" aria-label="Folio homepage">folio.</a>
+        <nav class="marketing-links" aria-label="Marketing navigation">
+            <a href="{% url 'how_it_works' %}">How it works</a>
+            <a href="{% url 'about' %}">About</a>
+        </nav>
+        <div class="nav-account">
+            {% if user.is_authenticated %}
+            <a class="nav-signin" href="{% url 'libraries:dashboard' %}">Workspace</a>
+            {% else %}
+            <a class="nav-signin" href="{% url 'account_login' %}">Sign in</a>
+            {% endif %}
+            <a class="nav-cta" href="{% if user.is_authenticated %}{% url 'libraries:dashboard' %}{% else %}{% url 'account_login' %}{% endif %}">Get started</a>
+        </div>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu">
+            <span></span><span></span>
+            <span class="sr-only">Open menu</span>
+        </button>
+    </header>
+    <div class="mobile-menu" id="mobile-menu" hidden>
+        <a href="{% url 'how_it_works' %}">How it works</a>
+        <a href="{% url 'about' %}">About</a>
+        <a href="{% url 'account_login' %}">{% if user.is_authenticated %}Workspace{% else %}Sign in{% endif %}</a>
+    </div>
+    <button class="floating-mark" type="button" data-expand-nav aria-label="Open Folio navigation" tabindex="-1">f.</button>
+
+    <div class="canvas-viewport" data-canvas-viewport>
+        <div class="marketing-world" data-marketing-world {% block world_dimensions %}data-world-width="5000" data-world-height="2400"{% endblock %}>
+            <main class="{% block main_class %}marketing-main{% endblock %}">
+                {% block content %}{% endblock %}
+            </main>
+            <footer class="marketing-footer">
+                <div>
+                    <a class="wordmark footer-wordmark" href="{% url 'home' %}">folio.</a>
+                    <p>Documents unfold into knowledge.</p>
+                </div>
+                <nav aria-label="Footer navigation">
+                    <a href="{% url 'how_it_works' %}">How it works</a>
+                    <a href="{% url 'about' %}">About</a>
+                    <a href="{% url 'account_login' %}">Sign in</a>
+                </nav>
+                <p class="copyright">&copy; {% now "Y" %} Folio</p>
+            </footer>
+        </div>
+        <div class="canvas-controls" aria-label="Canvas controls">
+            <button type="button" data-zoom-out aria-label="Zoom out">−</button>
+            <span data-zoom-level>100%</span>
+            <button type="button" data-zoom-in aria-label="Zoom in">+</button>
+            <button type="button" data-reset-view>Overview</button>
+        </div>
+        <p class="canvas-hint">Scroll to zoom · Drag to explore</p>
+    </div>
+    <script type="module" src="{% static 'marketing/js/main.js' %}"></script>
+</body>
+</html>

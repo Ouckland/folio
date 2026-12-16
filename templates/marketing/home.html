@@ -1,0 +1,132 @@
+{% extends "marketing/base.html" %}
+{% block title %}Folio — Documents unfold into knowledge{% endblock %}
+{% block page_class %}home-page{% endblock %}
+{% block main_class %}marketing-main home-main{% endblock %}
+{% block world_dimensions %}data-world-width="6500" data-world-height="2600"{% endblock %}
+{% block content %}
+<section class="spatial-experience" aria-label="Interactive Folio spatial workspace">
+    <div class="spatial-stage" data-spatial-stage>
+        <div class="world-vignette"></div>
+        <div class="coordinate-label" aria-hidden="true"><span>Folio workspace</span></div>
+
+        <div class="spatial-world" data-camera-world>
+            <svg class="world-connections" viewBox="0 0 5000 2200" aria-hidden="true">
+                <path class="world-link" data-link="a-b" d="M1650 450 C1800 450 1820 760 1990 760"/>
+                <path class="world-link" data-link="b-c" d="M1990 760 C2170 760 2190 1040 2310 1040"/>
+                <path class="world-link" data-link="library-a" d="M2310 1040 C2480 1040 2490 960 2580 960"/>
+                <path class="world-link" data-link="ai-a" d="M4400 920 C4510 920 4580 1020 4720 1020"/>
+                <path class="world-link" data-link="ai-b" d="M4720 1020 C4880 1020 4920 900 5060 900"/>
+            </svg>
+
+            <article class="spatial-statement arrival-statement" data-spatial-region="arrival">
+                <p class="section-label">A spatial learning workspace</p>
+                <h1><span>Documents</span> <span>unfold</span> <span>into</span> <span>knowledge.</span></h1>
+                <p>Bring documents together, explore ideas and discover the connections between what you learn.</p>
+                <div class="arrival-actions">
+                    <a class="button button-primary" href="{% if user.is_authenticated %}{% url 'libraries:dashboard' %}{% else %}{% url 'account_login' %}{% endif %}">Get started</a>
+                    <a class="button button-secondary" href="{% url 'how_it_works' %}">Explore how it works</a>
+                </div>
+            </article>
+
+            <article class="world-document" data-document data-document-id="a" style="left:1480px;top:350px">
+                <header><span>01</span><span>12 pages</span></header>
+                <button type="button" class="document-open" aria-label="Open Memory and Attention preview">
+                    <h2>Memory &amp; Attention</h2><p>Cognitive Psychology</p>
+                    <div class="document-preview"><i></i><i></i><i></i><b></b></div>
+                </button>
+            </article>
+            <article class="world-document" data-document data-document-id="b" style="left:1830px;top:650px">
+                <header><span>02</span><span>28 pages</span></header>
+                <button type="button" class="document-open" aria-label="Open Learning Systems preview">
+                    <h2>Learning Systems</h2><p>Research Review</p>
+                    <div class="document-preview review-preview"><i></i><i></i><i></i><i></i></div>
+                </button>
+            </article>
+            <article class="world-document" data-document data-document-id="c" style="left:2230px;top:980px">
+                <header><span>03</span><span>7 pages</span></header>
+                <button type="button" class="document-open" aria-label="Open Theories of Recall preview">
+                    <h2>Theories of Recall</h2><p>Lecture Notes</p>
+                    <div class="document-preview notes-preview"><i></i><i></i><i></i></div>
+                </button>
+            </article>
+
+            <article class="spatial-statement problem-statement" data-spatial-region="problem">
+                <p class="section-label">The problem</p>
+                <h2>Your knowledge is scattered.</h2>
+                <p>Learning materials live in different places. Related ideas are separated. Finding the relationships takes time.</p>
+            </article>
+
+            <section class="library-region" data-spatial-region="library" aria-label="Cognitive Science library">
+                <header><span>Cognitive Science</span><span>03 documents</span></header>
+                <div class="library-grid">
+                    <article class="library-object" data-document data-document-id="library-a" style="left:5%;top:12%">
+                        <button type="button" class="document-open"><span>PDF</span><b>Foundations of Memory</b><small>Page 12 · Chapter 3</small></button>
+                    </article>
+                    <article class="library-object" data-document data-document-id="library-b" style="left:35%;top:7%">
+                        <button type="button" class="document-open"><span>PDF</span><b>Attention Models</b><small>Page 45 · Notes</small></button>
+                    </article>
+                    <article class="library-object" data-document data-document-id="library-c" style="right:5%;bottom:8%">
+                        <button type="button" class="document-open"><span>PDF</span><b>Recall in Practice</b><small>Page 67 · Lecture</small></button>
+                    </article>
+                </div>
+            </section>
+
+            <article class="spatial-statement library-statement" data-spatial-region="library-title">
+                <p class="section-label">A spatial library</p>
+                <h2>Bring everything into one learning space.</h2>
+            </article>
+
+            <article class="reader-object" data-spatial-region="reader" data-document data-document-id="reader">
+                <header><span>Cognitive Psychology</span><span>Page 45 / 78</span></header>
+                <div class="reader-open" aria-label="Nested document page preview">
+                    <div class="reader-page">
+                        <p>WORKING MEMORY</p><h3>Encoding and retrieval</h3>
+                        <i></i><i></i><i></i><i></i>
+                        <div class="page-thumbnails" aria-label="Sample document pages">
+                            <button type="button" data-page="44">44</button>
+                            <button type="button" data-page="45" class="is-selected">45</button>
+                            <button type="button" data-page="46">46</button>
+                        </div>
+                    </div>
+                </div>
+            </article>
+            <article class="spatial-statement exploration-statement" data-spatial-region="exploration">
+                <p class="section-label">Nested exploration</p>
+                <h2>From the big picture to the smallest detail.</h2>
+            </article>
+
+            <section class="ai-region" data-spatial-region="ai" aria-label="Illustrative cross-document AI demonstration">
+                <article class="ai-source" data-document data-document-id="ai-a" style="left:6%;top:12%"><span>Document A · Page 45</span><h3>Working Memory</h3><p>Encoding information</p></article>
+                <article class="ai-source" data-document data-document-id="ai-b" style="right:6%;top:12%"><span>Document B · Page 67</span><h3>Retrieval Cues</h3><p>Accessing memory</p></article>
+                <button type="button" class="ai-trigger" aria-expanded="false">
+                    <span>How does working memory relate to retrieval cues?</span>
+                </button>
+                <div class="ai-answer" aria-live="polite">
+                    <p>Both passages describe memory as context around information. Encoding determines what enters working memory, while retrieval cues affect how that information becomes accessible again.</p>
+                    <div><button type="button" data-source="Working Memory · p.45">Working Memory · p.45</button><button type="button" data-source="Retrieval Cues · p.67">Retrieval Cues · p.67</button></div>
+                    <small>Illustrative experience · Coming soon</small>
+                </div>
+            </section>
+            <article class="spatial-statement ai-statement" data-spatial-region="ai-title">
+                <p class="section-label">Contextual understanding</p>
+                <h2>Understanding begins when ideas connect.</h2>
+            </article>
+
+            <article class="spatial-statement closing-statement" data-spatial-region="closing">
+                <p class="section-label">Begin exploring</p>
+                <h2>Make room for better understanding.</h2>
+                <p>Bring your documents together. Explore what connects them.</p>
+                <a class="button button-primary" href="{% if user.is_authenticated %}{% url 'libraries:dashboard' %}{% else %}{% url 'account_login' %}{% endif %}">Get started with Folio</a>
+            </article>
+        </div>
+
+    </div>
+</section>
+
+<dialog class="document-dialog" data-document-dialog>
+    <button type="button" class="dialog-close" aria-label="Close preview">Close</button>
+    <p class="section-label">Document preview</p>
+    <h2 data-dialog-title>Document</h2>
+    <div class="dialog-page"><span>PAGE 45</span><i></i><i></i><i></i><i></i></div>
+</dialog>
+{% endblock %}
