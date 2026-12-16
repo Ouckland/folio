@@ -22,7 +22,7 @@ document.addEventListener('DOMContentLoaded', () => {
         dropzone.classList.remove('is-invalid');
     };
 
-    const isPdf = (file) => /\.pdf$/i.test(file.name);
+    const isSupported = (file) => /\.(pdf|png|jpe?g|webp|docx|pptx)$/i.test(file.name);
 
     fileInput.addEventListener('change', () => showFile(fileInput.files[0]));
 
@@ -47,7 +47,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (event.dataTransfer.files.length > 1) {
             fileInput.value = '';
             showFile(null);
-            fileStatus.textContent = 'Drop one PDF at a time.';
+            fileStatus.textContent = 'Drop one file at a time.';
             fileStatus.classList.add('upload-status-error');
             dropzone.classList.add('is-invalid');
             return;
@@ -55,10 +55,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const [file] = event.dataTransfer.files;
         if (!file) return;
-        if (!isPdf(file)) {
+        if (!isSupported(file)) {
             fileInput.value = '';
             showFile(null);
-            fileStatus.textContent = 'Choose a PDF file to continue.';
+            fileStatus.textContent = 'Choose a supported document or image file.';
             fileStatus.classList.add('upload-status-error');
             dropzone.classList.add('is-invalid');
             return;
@@ -81,7 +81,7 @@ document.addEventListener('DOMContentLoaded', () => {
         progress.hidden = false;
         progress.value = 0;
         status.classList.remove('upload-status-error');
-        status.textContent = 'Uploading and checking your PDF…';
+        status.textContent = 'Uploading and checking your file…';
         submit.disabled = true;
 
         request.upload.addEventListener('progress', (progressEvent) => {
@@ -108,7 +108,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const messages = Object.values(result.errors || {})
                 .flatMap((errors) => errors.map((error) => error.message));
-            status.textContent = messages.join(' ') || 'Upload failed. Please check the PDF and try again.';
+            status.textContent = messages.join(' ') || 'Upload failed. Check the file and try again.';
             status.classList.add('upload-status-error');
             submit.disabled = false;
             progress.hidden = true;

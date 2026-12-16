@@ -1,5 +1,6 @@
 import json
 import math
+from pathlib import Path
 
 from django.conf import settings
 from django.contrib import messages
@@ -35,7 +36,11 @@ def _library_documents_context(library, upload_form=None):
         'library': library,
         'documents': library.documents.annotate(reference_count=Count('references')),
         'upload_form': upload_form if upload_form is not None else DocumentUploadForm(),
-        'max_upload_mb': settings.MAX_PDF_UPLOAD_SIZE_MB,
+        'max_upload_mb': max(
+            settings.MAX_PDF_UPLOAD_SIZE_MB,
+            settings.MAX_IMAGE_UPLOAD_SIZE_MB,
+            settings.MAX_OFFICE_UPLOAD_SIZE_MB,
+        ),
     }
 
 
@@ -95,6 +100,20 @@ def _reader_context(library, document, initial_reference=None, embedded=False):
         'connection_create_url': reverse(
             'workspace:connection-create',
             kwargs={'pk': library.pk},
+        ),
+        'page_cards_url': reverse(
+            'workspace:page-card-create',
+            kwargs={'pk': library.pk},
+        ),
+        'image_cards_url': reverse(
+            'workspace:image-card-create',
+            kwargs={'pk': library.pk},
+        ),
+        'document_type': document.document_type,
+        'processing_status': document.processing_status,
+        'thumbnail_url': reverse(
+            'documents:thumbnail',
+            kwargs={'library_id': library.pk, 'document_id': document.pk},
         ),
     }
 
@@ -160,11 +179,37 @@ def _valid_reference_position(position):
     return True
 
 
+def _valid_image_position(position):
+    if not isinstance(position, dict) or set(position) - {'region'}:
+        return False
+    region = position.get('region')
+    if region is None:
+        return not position
+    if not isinstance(region, dict) or set(region) != {'x', 'y', 'width', 'height'}:
+        return False
+    values = [region[key] for key in ('x', 'y', 'width', 'height')]
+    if not all(_is_finite_number(value) for value in values):
+        return False
+    x, y, width, height = values
+    return (
+        0 <= x < 1
+        and 0 <= y < 1
+        and 0 < width <= 1
+        and 0 < height <= 1
+        and x + width <= 1.000001
+        and y + height <= 1.000001
+    )
+
+
 def _reference_payload(reference, embedded=False):
+    reference_location = reference.location_label
     return {
         'id': reference.pk,
         'kind': reference.kind,
+        'document_type': reference.document.document_type,
+        'content_unit_label': reference.document.content_unit_label,
         'page_number': reference.page_number,
+        'location_label': reference_location,
         'label': reference.label,
         'selected_text': reference.selected_text,
         'position': reference.position,
@@ -193,10 +238,10 @@ def upload_document(request, library_id):
         create_document(
             library=library,
             uploaded_file=form.cleaned_data['file'],
-            page_count=form.page_count,
+            inspection=form.inspection,
             title=form.cleaned_data['title'],
         )
-        messages.success(request, 'PDF uploaded successfully.')
+        messages.success(request, 'Document uploaded successfully.')
         if request.headers.get('x-requested-with') == 'XMLHttpRequest':
             return JsonResponse({
                 'success': True,
@@ -258,7 +303,7 @@ def replace_document(request, library_id, document_id):
             replace_document_file(
                 document=document,
                 uploaded_file=form.cleaned_data['file'],
-                page_count=form.page_count,
+                inspection=form.inspection,
             )
             messages.success(request, 'Document file replaced.')
             return redirect('documents:library', library_id=library.pk)
@@ -272,7 +317,11 @@ def replace_document(request, library_id, document_id):
             'document': document,
             'form': form,
             'mode': 'replace',
-            'max_upload_mb': settings.MAX_PDF_UPLOAD_SIZE_MB,
+            'max_upload_mb': max(
+                settings.MAX_PDF_UPLOAD_SIZE_MB,
+                settings.MAX_IMAGE_UPLOAD_SIZE_MB,
+                settings.MAX_OFFICE_UPLOAD_SIZE_MB,
+            ),
         },
         status=400 if request.method == 'POST' else 200,
     )
@@ -350,25 +399,33 @@ def create_reference(request, library_id, document_id):
     position = payload.get('position', {})
     if kind not in DocumentReference.Kind.values:
         return JsonResponse({'error': 'Choose a valid reference type.'}, status=400)
-    if (
-        not isinstance(page_number, int)
-        or isinstance(page_number, bool)
-        or page_number < 1
-        or not document.page_count
-        or page_number > document.page_count
-    ):
-        return JsonResponse({'error': 'Choose a valid page in this document.'}, status=400)
     if not isinstance(label, str) or len(label) > 255:
         return JsonResponse({'error': 'Reference labels must be 255 characters or fewer.'}, status=400)
     if not isinstance(selected_text, str) or len(selected_text) > MAX_REFERENCE_TEXT_LENGTH:
         return JsonResponse({'error': 'Selected passages must be 5,000 characters or fewer.'}, status=400)
     selected_text = selected_text.strip()
-    if kind == DocumentReference.Kind.PASSAGE and not selected_text:
-        return JsonResponse({'error': 'Select some PDF text to save a passage reference.'}, status=400)
-    if kind == DocumentReference.Kind.PAGE and selected_text:
-        return JsonResponse({'error': 'Page references cannot include selected text.'}, status=400)
-    if not _valid_reference_position(position):
-        return JsonResponse({'error': 'The passage location is invalid.'}, status=400)
+    if kind == DocumentReference.Kind.IMAGE:
+        if document.document_type != Document.Type.IMAGE:
+            return JsonResponse({'error': 'Image references require an image document.'}, status=400)
+        if page_number is not None or selected_text or not _valid_image_position(position):
+            return JsonResponse({'error': 'The image region is invalid.'}, status=400)
+    else:
+        if document.document_type == Document.Type.IMAGE:
+            return JsonResponse({'error': 'Use an image reference for image documents.'}, status=400)
+        if (
+            not isinstance(page_number, int)
+            or isinstance(page_number, bool)
+            or page_number < 1
+            or not document.page_count
+            or page_number > document.page_count
+        ):
+            return JsonResponse({'error': 'Choose a valid page or slide in this document.'}, status=400)
+        if kind == DocumentReference.Kind.PASSAGE and not selected_text:
+            return JsonResponse({'error': 'Select text to save a passage reference.'}, status=400)
+        if kind == DocumentReference.Kind.PAGE and selected_text:
+            return JsonResponse({'error': 'Page references cannot include selected text.'}, status=400)
+        if not _valid_reference_position(position):
+            return JsonResponse({'error': 'The passage location is invalid.'}, status=400)
 
     reference = DocumentReference(
         document=document,
@@ -388,19 +445,19 @@ def create_reference(request, library_id, document_id):
     )
 
 
-def _pdf_response(document, as_attachment):
-    if not document.file:
+def _file_response(field_file, filename, content_type, as_attachment):
+    if not field_file:
         raise Http404
     try:
-        pdf_file = document.file.open('rb')
+        stored_file = field_file.open('rb')
     except OSError as error:
-        raise Http404('The stored PDF is unavailable.') from error
+        raise Http404('The stored file is unavailable.') from error
 
     response = FileResponse(
-        pdf_file,
+        stored_file,
         as_attachment=as_attachment,
-        filename=document.original_filename,
-        content_type='application/pdf',
+        filename=filename,
+        content_type=content_type,
     )
     response['Cache-Control'] = 'private, no-store'
     response['X-Content-Type-Options'] = 'nosniff'
@@ -412,7 +469,43 @@ def _pdf_response(document, as_attachment):
 def serve_document(request, library_id, document_id):
     library = _owned_library(request, library_id)
     document = _owned_document(library, document_id)
-    return _pdf_response(document, as_attachment=False)
+    if document.document_type == Document.Type.IMAGE:
+        return _file_response(
+            document.file,
+            document.original_filename,
+            document.mime_type,
+            as_attachment=False,
+        )
+    if document.document_type in {Document.Type.DOCX, Document.Type.PPTX}:
+        if not document.preview_ready:
+            raise Http404('The Office preview is not ready.')
+        return _file_response(
+            document.preview_file,
+            f'{Path(document.original_filename).stem}.pdf',
+            'application/pdf',
+            as_attachment=False,
+        )
+    return _file_response(
+        document.file,
+        document.original_filename,
+        'application/pdf',
+        as_attachment=False,
+    )
+
+
+@login_required
+@require_GET
+def serve_thumbnail(request, library_id, document_id):
+    library = _owned_library(request, library_id)
+    document = _owned_document(library, document_id)
+    if document.document_type != Document.Type.IMAGE or not document.thumbnail_file:
+        raise Http404('The image preview is unavailable.')
+    return _file_response(
+        document.thumbnail_file,
+        f'{Path(document.original_filename).stem}-thumbnail.webp',
+        'image/webp',
+        as_attachment=False,
+    )
 
 
 @login_required
@@ -420,4 +513,41 @@ def serve_document(request, library_id, document_id):
 def download_document(request, library_id, document_id):
     library = _owned_library(request, library_id)
     document = _owned_document(library, document_id)
-    return _pdf_response(document, as_attachment=True)
+    return _file_response(
+        document.file,
+        document.original_filename,
+        document.mime_type,
+        as_attachment=True,
+    )
+
+
+@login_required
+@require_GET
+def document_processing_status(request, library_id, document_id):
+    library = _owned_library(request, library_id)
+    document = _owned_document(library, document_id)
+    return JsonResponse({
+        'status': document.processing_status,
+        'error': document.processing_error,
+        'preview_ready': document.preview_ready,
+        'page_count': document.page_count,
+        'revision': document.file_revision,
+    })
+
+
+@login_required
+@require_POST
+def retry_document_processing(request, library_id, document_id):
+    library = _owned_library(request, library_id)
+    document = _owned_document(library, document_id)
+    if document.document_type not in {Document.Type.DOCX, Document.Type.PPTX}:
+        return JsonResponse({'error': 'Only Office previews can be retried.'}, status=400)
+    if document.processing_status != Document.ProcessingStatus.FAILED:
+        return JsonResponse(
+            {'error': 'Only failed Office previews can be retried.'},
+            status=409,
+        )
+    document.processing_status = Document.ProcessingStatus.PENDING
+    document.processing_error = ''
+    document.save(update_fields=['processing_status', 'processing_error', 'updated_at'])
+    return JsonResponse({'queued': True, 'status': document.processing_status})

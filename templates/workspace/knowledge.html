@@ -227,9 +227,9 @@
                             data-select-connection="{{ connection.pk }}">
                         <span class="knowledge-result-type">{{ connection.get_relationship_type_display }}</span>
                         <strong>{{ connection.label|default:"Untitled connection" }}</strong>
-                        <span>{{ connection.source_reference.document.title }} · p. {{ connection.source_reference.page_number }}
+                        <span>{{ connection.source_reference.document.title }} · {{ connection.source_reference.display_title }}
                             {% if connection.is_directional %}→{% else %}↔{% endif %}
-                            {{ connection.target_reference.document.title }} · p. {{ connection.target_reference.page_number }}</span>
+                            {{ connection.target_reference.document.title }} · {{ connection.target_reference.display_title }}</span>
                         {% if connection.explanation %}<small>{{ connection.explanation|truncatechars:130 }}</small>{% endif %}
                         <small>Updated {{ connection.updated_at|date:"M j, Y · H:i" }}</small>
                     </button>
@@ -258,7 +258,7 @@
                 {% for reference in reference_results %}
                 <li>
                     <button class="knowledge-reference-result" type="button" data-select-reference="{{ reference.pk }}">
-                        <span class="knowledge-result-type">{{ reference.get_kind_display }} · page {{ reference.page_number }}</span>
+                        <span class="knowledge-result-type">{{ reference.get_kind_display }} · {{ reference.location_label }}</span>
                         <strong>{{ reference.display_title }}</strong>
                         <span>{{ reference.document.title }}{% if reference.is_stale %} · PDF replaced, check source{% endif %}</span>
                         {% if reference.selected_text %}<small>{{ reference.selected_text|truncatechars:130 }}</small>{% endif %}
@@ -267,7 +267,7 @@
                 {% endfor %}
             </ol>
             {% else %}
-            <p class="knowledge-results-empty">{% if filters_active %}No references match this search.{% else %}Saved page and passage references will appear here.{% endif %}</p>
+            <p class="knowledge-results-empty">{% if filters_active %}No references match this search.{% else %}Saved document and image references will appear here.{% endif %}</p>
             {% endif %}
             <nav class="knowledge-pagination" aria-label="Reference result pages">
                 {% if reference_previous_url %}<a href="{{ reference_previous_url }}">Previous</a>{% else %}<span>Previous</span>{% endif %}

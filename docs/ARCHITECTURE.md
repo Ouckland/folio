@@ -57,10 +57,11 @@ Responsible for:
 
 ### `documents`
 Responsible for:
-- PDF uploads.
+- PDF, raster-image, DOCX, and PPTX uploads.
 - Document metadata.
 - Document ownership and library relationships.
-- PDF processing foundations.
+- Protected source and preview delivery.
+- Image thumbnails and Office preview processing.
 
 ### `workspace`
 Responsible for:
@@ -97,7 +98,7 @@ Initial fields:
 - updated_at
 
 ### Document
-Represents an uploaded PDF belonging to a library.
+Represents an uploaded source document belonging to a library. Supported formats are PDF, PNG, JPG/JPEG, WEBP, DOCX, and PPTX.
 
 Initial fields:
 - library
@@ -106,33 +107,38 @@ Initial fields:
 - original_filename
 - file_size
 - page_count
+- document_type and mime_type
+- thumbnail_file and preview_file
+- preview_revision and processing_error
 - processing_status
 - file_revision
 - created_at
 - updated_at
 
 ### DocumentReference
-Represents a saved page or passage location in a PDF.
+Represents a saved page/slide, passage, whole-image, or image-region location in a source document.
 
 Fields:
 - document
 - created_by
-- kind (`page` or `passage`)
-- page_number
+- kind (`page`, `passage`, or `image`)
+- nullable page_number (images do not use page numbers)
 - label
 - selected_text
-- position (PDF text-item offsets and normalized page-relative rectangles)
+- position (PDF text-item offsets and normalized page/image-relative rectangles)
 - document_revision
 - created_at
 
 The owning library is derived from the referenced document, avoiding a second ownership relationship. References are authorized through the same `Library.owner` checks as document access. Deleting a document cascades its references. Replacing a PDF increments `Document.file_revision`; references retain their saved revision and excerpt, and are visibly marked for review rather than silently treated as locations in the replacement.
 
 ### CanvasItem
-Represents a document's visual placement on a library canvas.
+Represents a document or page/image reference's visual placement on a library canvas. A document item targets one `Document`; page- and image-reference items target a matching `DocumentReference`. Database constraints prevent duplicate document cards and duplicate cards for the same reference. Removing a reference card leaves its reference and knowledge connections intact.
 
 Initial fields:
 - library
-- document
+- document or reference
+- object_type
+- object_data
 - position_x
 - position_y
 - width
@@ -167,10 +173,10 @@ PDF.js handles actual PDF page rendering.
 PDF pages should not be rendered entirely inside Konva.
 
 ### Persistent Canvas State
-`Library` remains the ownership model and is presented as a project in the product interface. A `WorkspaceState` is created with every new library, so every project has a persistent canvas even before its first document is uploaded. Document positions and stacking order are stored in `CanvasItem`; camera position, zoom, and layout settings are stored in the one-to-one per-library `WorkspaceState`. Both are restored when the project is reopened. Reference connections are created and edited in the PDF reader, including when that reader is opened as a workspace overlay, and are visualized on the canvas.
+`Library` remains the ownership model and is presented as a project in the product interface. A `WorkspaceState` is created with every new library, so every project has a persistent canvas even before its first document is uploaded. Document and page-card positions and stacking order are stored in `CanvasItem`; camera position, zoom, and layout settings are stored in the one-to-one per-library `WorkspaceState`. Both are restored when the project is reopened. Reference connections can be created from the PDF reader or directly between selected page cards and are visualized on the canvas.
 
 ### Visual Reference Connections
-The workspace keeps Konva responsible for document objects and uses a separate SVG overlay for reference relationships. Each connection endpoint is resolved to the current `CanvasItem` for its referenced document. SVG paths are calculated from the live document positions and transformed with the Konva camera; connector coordinates are not persisted. Document drags update only adjacent paths, while pan, zoom, and resize update the overlay transform. The SVG hit targets expose keyboard selection, and the workspace inspector displays connection details and navigation. Connection creation and editing continue to use the Phase 4B project-scoped reader/API workflow; reader changes notify the parent workspace so it can update the overlay without a canvas reload.
+The workspace keeps Konva responsible for document and page-reference objects and uses a separate SVG overlay for reference relationships. Each connection endpoint resolves to a page-reference `CanvasItem` when that exact reference is represented on the canvas, otherwise it falls back to the referenced document's card. SVG paths are calculated from live item positions and transformed with the Konva camera; connector coordinates are not persisted. Drags update adjacent paths, while pan, zoom, and resize update the overlay transform. The SVG hit targets expose keyboard selection, and the workspace inspector displays connection details and navigation. Users can connect two selected page cards directly; the canvas and reader both use the same project-scoped connection API, and reader updates notify the parent workspace without a reload. Adding pages reuses current-revision page references and existing cards, and does not move existing canvas objects.
 
 ### Knowledge Exploration
 The project Knowledge Map is a separate, owner-scoped server-rendered view backed by the existing `DocumentReference` and `CanvasConnection` records. Search, relationship/document filters, pagination, sorting, and project statistics are derived from data scoped to the requested owned `Library`. A small vanilla JavaScript module renders an independent SVG network of documents and labeled reference relationships; it supports keyboard selection, document/reference focus, and source navigation. The explorer never reads or writes `CanvasItem` positions or `WorkspaceState`, so entering or filtering the map cannot rearrange the user's saved canvas. No AI-generated relationships or separate graph persistence model are introduced.
@@ -192,15 +198,15 @@ Every extracted page or text chunk should retain enough metadata to support accu
 
 ## 6. File Storage
 
-Uploaded PDFs should be stored using Django's file storage system.
+Uploaded sources and generated previews should be stored using Django's file storage system.
 
 Development should use local media storage.
 
 Production storage can be reconsidered before deployment.
 
-PDF files are private user data. Do not expose `MEDIA_ROOT` through a public web-server or CDN route. Document reader, inline-file, and download requests must pass through authenticated views that verify the owning library. The default upload cap is 25 MB and is configurable with `MAX_PDF_UPLOAD_SIZE_MB`.
+Uploaded sources and generated previews are private user data. Do not expose `MEDIA_ROOT` through a public web-server or CDN route. Document reader, inline-file, thumbnail, and download requests must pass through authenticated views that verify the owning library. Upload size, image dimensions, thumbnail size, Office conversion timeout, and preview output limits are configurable in `.env.example`.
 
-PDF uploads are checked for a `.pdf` extension, PDF signature, size, encryption, and parseability. `pypdf` extracts the page count synchronously. PDF.js 4.10.38 is loaded as pinned ES modules from cdnjs for browser rendering; the document bytes are still fetched from Folio's protected file endpoint.
+PDF uploads are checked for extension, signature, size, encryption, and parseability; `pypdf` extracts the page count synchronously. Images are verified by Pillow and receive bounded WEBP thumbnails. DOCX/PPTX archives are checked before queueing isolated headless LibreOffice conversion to revision-bound PDF derivatives. A scheduled `process_office_documents` management command performs conversions and reports failures. PDF.js 4.10.38 is loaded as pinned ES modules from cdnjs for browser rendering; source and preview bytes are fetched from Folio's protected endpoint.
 
 ## 7. Security and Data Ownership
 
@@ -271,3 +277,11 @@ PDF uploads are checked for a `.pdf` extension, PDF signature, size, encryption,
 - The reader provides create, inspect, edit, delete, and navigation controls for project connections. The same reader interface is available in the workspace's embedded-reader overlay.
 - Deleting a reference cascades to its connections; connection deletion preserves references and documents. Replaced-PDF references remain visible with the existing Phase 4A stale warning.
 - State-changing endpoints retain Django CSRF protection. This phase adds no frontend dependencies or environment variables.
+
+## Phase 4F Implementation Decisions
+
+- `Document.file` always retains the uploaded original. Image thumbnails and Office PDF previews are separate generated assets; replacing or deleting a source also removes its obsolete generated files.
+- Image originals and thumbnails are delivered only through authenticated ownership-checked routes. Whole-image and normalized image-region references reuse `DocumentReference`; image cards reuse `CanvasItem` and `CanvasConnection`.
+- DOCX/PPTX previews are generated asynchronously by `process_office_documents`, not during the upload request. Each derivative is bound to `file_revision`; a worker cannot publish a result for a replaced source. Production must install LibreOffice, configure `LIBREOFFICE_PATH`, and schedule the command.
+- Page references use the same PDF.js reader for PDF and Office-derived PDF previews. `content_unit_label` keeps PowerPoint navigation and Knowledge Map locations labeled as slides.
+- Office conversion was verified with focused mocked-converter tests because LibreOffice is not installed in the current development environment; real converter behavior remains a deployment verification item.

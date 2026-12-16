@@ -1,19 +1,27 @@
 from django import forms
 
 from .models import Document
-from .services import inspect_pdf
+from .handlers import inspect_upload
 
 
-class PDFUploadFormMixin:
-    page_count = None
+ACCEPTED_DOCUMENTS = (
+    '.pdf,.png,.jpg,.jpeg,.webp,.docx,.pptx,'
+    'application/pdf,image/png,image/jpeg,image/webp,'
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document,'
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+)
+
+
+class DocumentUploadFormMixin:
+    inspection = None
 
     def clean_file(self):
         uploaded_file = self.cleaned_data['file']
-        self.page_count = inspect_pdf(uploaded_file)
+        self.inspection = inspect_upload(uploaded_file)
         return uploaded_file
 
 
-class DocumentUploadForm(PDFUploadFormMixin, forms.Form):
+class DocumentUploadForm(DocumentUploadFormMixin, forms.Form):
     title = forms.CharField(
         max_length=255,
         required=False,
@@ -21,17 +29,17 @@ class DocumentUploadForm(PDFUploadFormMixin, forms.Form):
     )
     file = forms.FileField(
         widget=forms.FileInput(attrs={
-            'accept': '.pdf,application/pdf',
+            'accept': ACCEPTED_DOCUMENTS,
             'class': 'upload-file-input visually-hidden',
             'aria-describedby': 'upload-file-hint upload-file-status',
         })
     )
 
 
-class DocumentReplaceForm(PDFUploadFormMixin, forms.Form):
+class DocumentReplaceForm(DocumentUploadFormMixin, forms.Form):
     file = forms.FileField(
         widget=forms.FileInput(attrs={
-            'accept': '.pdf,application/pdf',
+            'accept': ACCEPTED_DOCUMENTS,
             'class': 'upload-file-input visually-hidden',
         })
     )

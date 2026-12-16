@@ -16,7 +16,12 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import include, path
-from accounts.views import login_view, signup_view, update_theme_preference
+from accounts.views import (
+    demo_login_view,
+    login_view,
+    signup_view,
+    update_theme_preference,
+)
 from libraries.views import dashboard
 from config.views import about, home, how_it_works
 
@@ -24,6 +29,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('accounts/login/', login_view, name='account_login'),
     path('accounts/signup/', signup_view, name='account_signup'),
+    path('accounts/demo-login/', demo_login_view, name='account_demo_login'),
     path('accounts/theme/', update_theme_preference, name='account_theme_preference'),
     path('accounts/', include('allauth.urls')),
     path('', home, name='home'),

@@ -37,6 +37,17 @@ if (reader) {
     const pageReferenceButton = reader.querySelector('[data-save-page-reference]');
     const referenceSubmitButton = reader.querySelector('.reader-reference-submit');
     const cancelReferenceButton = reader.querySelector('[data-cancel-reference]');
+    const pageSelectionToggle = reader.querySelector('[data-toggle-page-selection]');
+    const pageSelectionPanel = reader.querySelector('[data-page-selection]');
+    const currentPageSelection = reader.querySelector('[data-current-page-selection]');
+    const toggleCurrentPageButton = reader.querySelector('[data-toggle-current-page]');
+    const selectedPagesList = reader.querySelector('[data-selected-pages]');
+    const selectedPageCount = reader.querySelector('[data-selected-page-count]');
+    const selectedPagesEmpty = reader.querySelector('[data-selected-pages-empty]');
+    const addSelectedPagesButton = reader.querySelector('[data-add-selected-pages]');
+    const clearSelectedPagesButton = reader.querySelector('[data-clear-selected-pages]');
+    const pageSelectionStatus = reader.querySelector('[data-page-selection-status]');
+    const pageSelectionError = reader.querySelector('[data-page-selection-error]');
     const connectionComposer = reader.querySelector('[data-connection-composer]');
     const connectionForm = reader.querySelector('[data-connection-form]');
     const connectionHeading = reader.querySelector('[data-connection-heading]');
@@ -52,6 +63,14 @@ if (reader) {
     const connectionCount = reader.querySelector('[data-connection-count]');
     const connectionEmpty = reader.querySelector('[data-connection-empty]');
     const connectionDetails = reader.querySelector('[data-connections]');
+    const contentUnit = reader.dataset.documentType === 'pptx' ? 'slide' : 'page';
+    const contentUnitTitle = contentUnit[0].toUpperCase() + contentUnit.slice(1);
+    const referenceLocation = (reference) => {
+        if (reference.kind === 'image') return reference.location_label || 'Image';
+        const unit = reference.content_unit_label || contentUnit;
+        const unitTitle = unit[0].toUpperCase() + unit.slice(1);
+        return `${reference.kind === 'page' ? unitTitle : `${unitTitle} passage`} · ${unit} ${reference.page_number}`;
+    };
     if (window.location.hash === '#references') {
         reader.querySelector('.reader-references').open = true;
     } else if (window.location.hash === '#connections') {
@@ -71,6 +90,7 @@ if (reader) {
     let activeReference = null;
     let pendingReference = null;
     let editingConnectionUrl = null;
+    const selectedPages = new Set();
 
     const initialReferenceElement = document.getElementById('reader-initial-reference');
     const initialReference = initialReferenceElement
@@ -92,6 +112,39 @@ if (reader) {
         zoomLabel.textContent = `${Math.round(currentRenderScale * 100)}%`;
         previousSearchButton.disabled = searchMatches.length < 2;
         nextSearchButton.disabled = searchMatches.length < 2;
+        updatePageSelectionControls();
+    };
+
+    const updatePageSelectionControls = () => {
+        const isSelected = selectedPages.has(currentPage);
+        currentPageSelection.textContent =
+            `${contentUnitTitle} ${currentPage} is ${isSelected ? 'selected' : 'not selected'}.`;
+        toggleCurrentPageButton.textContent = isSelected
+            ? 'Remove current page'
+            : 'Select current page';
+        toggleCurrentPageButton.setAttribute('aria-pressed', String(isSelected));
+        selectedPageCount.textContent = String(selectedPages.size);
+        selectedPagesEmpty.hidden = selectedPages.size > 0;
+        addSelectedPagesButton.disabled = selectedPages.size === 0;
+        clearSelectedPagesButton.disabled = selectedPages.size === 0;
+        selectedPagesList.replaceChildren();
+        [...selectedPages].sort((first, second) => first - second).forEach((pageNumber) => {
+            const item = document.createElement('li');
+            const label = document.createElement('span');
+            label.textContent = `${contentUnitTitle} ${pageNumber}`;
+            const removeButton = document.createElement('button');
+            removeButton.type = 'button';
+            removeButton.className = 'reader-control';
+            removeButton.textContent = 'Remove';
+            removeButton.setAttribute('aria-label', `Remove ${contentUnit} ${pageNumber} from selection`);
+            removeButton.addEventListener('click', () => {
+                selectedPages.delete(pageNumber);
+                pageSelectionError.hidden = true;
+                updatePageSelectionControls();
+            });
+            item.append(label, removeButton);
+            selectedPagesList.append(item);
+        });
     };
 
     const drawSearchMatches = () => {
@@ -282,7 +335,7 @@ if (reader) {
             selected_text: selectedText,
             position,
         };
-        referenceContext.textContent = `${kind === 'page' ? 'Page' : 'Passage'} · ${reader.dataset.pdfName} · page ${currentPage}`;
+        referenceContext.textContent = `${kind === 'page' ? contentUnitTitle : `${contentUnitTitle} passage`} · ${reader.dataset.pdfName} · ${contentUnit} ${currentPage}`;
         referencePreview.textContent = selectedText;
         referencePreview.hidden = !selectedText;
         referenceLabel.value = '';
@@ -297,9 +350,8 @@ if (reader) {
         item.className = 'reader-reference-item';
         const option = document.createElement('option');
         option.value = String(reference.id);
-        const referenceTitle = reference.label
-            || `${reference.kind === 'page' ? 'Page' : 'Passage'} · page ${reference.page_number}`;
-        option.textContent = `${reader.dataset.pdfName} · ${referenceTitle} · p. ${reference.page_number}${reference.is_stale ? ' · PDF replaced' : ''}`;
+        const referenceTitle = reference.label || referenceLocation(reference);
+        option.textContent = `${reader.dataset.pdfName} · ${referenceTitle}${reference.is_stale ? ' · Source replaced' : ''}`;
         connectionSource.add(option.cloneNode(true));
         connectionTarget.add(option);
         const link = document.createElement('a');
@@ -307,10 +359,10 @@ if (reader) {
 
         const title = document.createElement('span');
         title.className = 'reader-reference-item-title';
-        title.textContent = reference.label || `${reference.kind === 'page' ? 'Page' : 'Passage'} · page ${reference.page_number}`;
+        title.textContent = reference.label || referenceLocation(reference);
         const metadata = document.createElement('span');
         metadata.className = 'reader-reference-item-meta';
-        metadata.textContent = `${reference.kind === 'page' ? 'Page' : 'Passage'} · page ${reference.page_number}`;
+        metadata.textContent = referenceLocation(reference);
         link.append(title, metadata);
         if (reference.selected_text) {
             const excerpt = document.createElement('span');
@@ -377,7 +429,7 @@ if (reader) {
             }
             const link = document.createElement('a');
             link.href = reference.url;
-            link.textContent = `${reference.document_title} · p. ${reference.page_number} · ${reference.display_title}`;
+            link.textContent = `${reference.document_title} · ${referenceLocation(reference)} · ${reference.display_title}`;
             endpoints.append(link);
         });
         item.append(endpoints);
@@ -406,13 +458,13 @@ if (reader) {
                 excerpts.append(excerpt);
             } else {
                 const pageNote = document.createElement('p');
-                pageNote.textContent = `${index ? 'Target' : 'Source'} is a page reference.`;
+                pageNote.textContent = `${index ? 'Target' : 'Source'} is a ${contentUnit} reference.`;
                 excerpts.append(pageNote);
             }
             if (reference.is_stale) {
                 const staleNotice = document.createElement('p');
                 staleNotice.className = 'reader-reference-stale';
-                staleNotice.textContent = `${index ? 'Target' : 'Source'} PDF replaced · check reference`;
+                staleNotice.textContent = `${index ? 'Target' : 'Source'} source replaced · check reference`;
                 excerpts.append(staleNotice);
             }
         });
@@ -627,6 +679,91 @@ if (reader) {
     });
     cancelReferenceButton.addEventListener('click', closeReferenceComposer);
 
+    pageSelectionToggle.addEventListener('click', () => {
+        const opening = pageSelectionPanel.hidden;
+        pageSelectionPanel.hidden = !opening;
+        pageSelectionToggle.setAttribute('aria-expanded', String(opening));
+        if (opening) toggleCurrentPageButton.focus();
+    });
+
+    toggleCurrentPageButton.addEventListener('click', () => {
+        if (!selectedPages.has(currentPage) && selectedPages.size >= 100) {
+            pageSelectionError.textContent = `Select up to 100 ${contentUnit}s at a time.`;
+            pageSelectionError.hidden = false;
+            return;
+        }
+        if (selectedPages.has(currentPage)) selectedPages.delete(currentPage);
+        else selectedPages.add(currentPage);
+        pageSelectionError.hidden = true;
+        updatePageSelectionControls();
+    });
+
+    clearSelectedPagesButton.addEventListener('click', () => {
+        selectedPages.clear();
+        pageSelectionError.hidden = true;
+        updatePageSelectionControls();
+        toggleCurrentPageButton.focus();
+    });
+
+    addSelectedPagesButton.addEventListener('click', async () => {
+        if (!selectedPages.size) return;
+        addSelectedPagesButton.disabled = true;
+        pageSelectionError.hidden = true;
+        pageSelectionStatus.textContent = `Adding ${contentUnit} cards…`;
+        const pageNumbers = [...selectedPages].sort((first, second) => first - second);
+        try {
+            const response = await fetch(reader.dataset.pageCardsUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': readCsrfToken(),
+                },
+                body: JSON.stringify({
+                    document_id: Number(reader.dataset.documentId),
+                    document_revision: Number(reader.dataset.documentRevision),
+                    page_numbers: pageNumbers,
+                }),
+            });
+            let result;
+            try {
+                result = await response.json();
+            } catch {
+                throw new Error('The server returned an unreadable response.');
+            }
+            if (!response.ok) {
+                throw new Error(result.error || `Could not add these ${contentUnit}s to the canvas.`);
+            }
+            if (!Array.isArray(result.items) || !Number.isInteger(result.created_count)) {
+                throw new Error(`The server returned invalid ${contentUnit} cards.`);
+            }
+            if (reader.dataset.embeddedReader === 'true' && window.parent !== window) {
+                window.parent.postMessage(
+                    {type: 'folio:canvas-items-change', action: 'upsert', items: result.items},
+                    window.location.origin,
+                );
+            }
+            selectedPages.clear();
+            updatePageSelectionControls();
+            const createdText = result.created_count
+                ? `Added ${result.created_count} ${contentUnit} card${result.created_count === 1 ? '' : 's'} to the canvas.`
+                : `Those ${contentUnit} cards are already on the canvas.`;
+            pageSelectionStatus.replaceChildren(document.createTextNode(createdText));
+            if (reader.dataset.embeddedReader !== 'true') {
+                const link = document.createElement('a');
+                link.href = reader.dataset.workspaceUrl;
+                link.textContent = ' Open canvas';
+                pageSelectionStatus.append(link);
+            }
+        } catch (error) {
+            pageSelectionError.textContent = error.message || `Could not add these ${contentUnit}s to the canvas.`;
+            pageSelectionError.hidden = false;
+            pageSelectionStatus.textContent = '';
+        } finally {
+            addSelectedPagesButton.disabled = selectedPages.size === 0;
+        }
+    });
+
     const capturePassageSelection = (event) => {
         if (event.type === 'mouseup' && !pageContainer.contains(event.target)) return;
         if (referenceComposer.contains(event.target)) return;
@@ -724,7 +861,7 @@ if (reader) {
             const excerpt = initialReference.selected_text
                 ? ` Saved excerpt: “${initialReference.selected_text}”`
                 : '';
-            referenceNotice.textContent = `This PDF was replaced after the reference was saved. Showing page ${currentPage}; the original reference was on page ${originalPage}. Review its saved location before relying on it.${excerpt}`;
+            referenceNotice.textContent = `This source was replaced after the reference was saved. Showing ${contentUnit} ${currentPage}; the original reference was on ${contentUnit} ${originalPage}. Review its saved location before relying on it.${excerpt}`;
             referenceNotice.hidden = false;
             return;
         }
@@ -733,7 +870,7 @@ if (reader) {
             if (passageRange) {
                 drawReferenceHighlight(passageRange);
             } else {
-                referenceNotice.textContent = `Opened page ${currentPage}, but could not relocate the saved passage. Saved excerpt: “${initialReference.selected_text}”`;
+                referenceNotice.textContent = `Opened ${contentUnit} ${currentPage}, but could not relocate the saved passage. Saved excerpt: “${initialReference.selected_text}”`;
                 referenceNotice.hidden = false;
             }
         }
@@ -752,7 +889,7 @@ if (reader) {
         try {
             await collectSearchMatches(term);
         } catch (error) {
-            showError(`Could not search this PDF: ${error.message}`);
+            showError(`Could not search this document: ${error.message}`);
         }
     });
 

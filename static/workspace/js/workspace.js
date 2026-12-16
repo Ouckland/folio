@@ -10,6 +10,9 @@ const connectionWorldGroup = root.querySelector('[data-connection-world-group]')
     const retrySave = root.querySelector('[data-retry-save]');
     const inspector = root.querySelector('[data-document-inspector]');
     const selectionRail = root.querySelector('[data-selection-rail]');
+    const connectSelectionButton = root.querySelector('[data-connect-selection]');
+    const connectionDialog = root.querySelector('[data-canvas-connection-dialog]');
+    const connectionForm = root.querySelector('[data-canvas-connection-form]');
     const readerOverlay = root.querySelector('[data-reader-overlay]');
     const readerFrame = root.querySelector('[data-reader-frame]');
     const emptyState = root.querySelector('[data-canvas-empty]');
@@ -30,6 +33,7 @@ const connectionWorldGroup = root.querySelector('[data-connection-world-group]')
     const connectionsByItemId = new Map();
     let stage;
     let layer;
+    let transformer;
     let Konva;
     let pdfjs;
     let saveTimer;
@@ -38,6 +42,7 @@ const connectionWorldGroup = root.querySelector('[data-connection-world-group]')
     let lastPinchDistance = 0;
     let activeDocument = null;
     let activeConnection = null;
+    let pendingConnectionEndpoints = [];
     let thumbnailRefreshTimer;
     const svgNamespace = 'http://www.w3.org/2000/svg';
     const relationshipStyles = {
@@ -252,6 +257,8 @@ const connectionWorldGroup = root.querySelector('[data-connection-world-group]')
             id: Number(id),
             x: group.x(),
             y: group.y(),
+            width: canvasItems.find((item) => item.id === Number(id)).width,
+            height: canvasItems.find((item) => item.id === Number(id)).height,
             z_index: Math.max(0, Math.round(group.getZIndex())),
         })),
     });
@@ -305,6 +312,8 @@ const connectionWorldGroup = root.querySelector('[data-connection-world-group]')
         const previewY = 54;
         const previewWidth = width - 28;
         const previewHeight = 142;
+        const isPageReference = item.object_type === 'page_reference';
+        const isImageReference = item.object_type === 'image_reference';
         const paper = themeValue('--field-surface');
         const line = themeValue('--workspace-line');
         const accent = themeValue('--workspace-accent');
@@ -316,6 +325,25 @@ const connectionWorldGroup = root.querySelector('[data-connection-world-group]')
 
         const thumbnail = thumbnails.get(item.id);
         if (thumbnail) {
+            if (item.document_type === 'image') {
+                const availableWidth = previewWidth - 8;
+                const availableHeight = previewHeight - 8;
+                const ratio = Math.min(
+                    availableWidth / thumbnail.width,
+                    availableHeight / thumbnail.height,
+                );
+                const imageWidth = thumbnail.width * ratio;
+                const imageHeight = thumbnail.height * ratio;
+                group.add(new Konva.Image({
+                    x: 18 + (availableWidth - imageWidth) / 2,
+                    y: previewY + 4 + (availableHeight - imageHeight) / 2,
+                    image: thumbnail,
+                    width: imageWidth,
+                    height: imageHeight,
+                    listening: false,
+                }));
+                return;
+            }
             const image = new Konva.Image({
                 x: 18, y: previewY + 4, image: thumbnail,
                 width: previewWidth - 8, height: previewHeight - 8,
@@ -326,7 +354,12 @@ const connectionWorldGroup = root.querySelector('[data-connection-world-group]')
         }
 
         group.add(new Konva.Text({
-            x: 27, y: previewY + 16, text: 'FOLIO / STUDY MATERIAL',
+            x: 27, y: previewY + 16,
+            text: isPageReference
+                ? `${item.is_stale ? 'STALE ' : ''}${item.document_type === 'pptx' ? 'SLIDE' : 'PDF PAGE'} / ${item.page_number}`
+                : isImageReference
+                    ? (item.is_stale ? 'STALE IMAGE REFERENCE' : 'IMAGE REFERENCE')
+                    : 'FOLIO / STUDY MATERIAL',
             fontFamily: 'DM Mono, Consolas, monospace', fontSize: 7,
             fill: accent, letterSpacing: 1, listening: false,
         }));
@@ -340,7 +373,13 @@ const connectionWorldGroup = root.querySelector('[data-connection-world-group]')
         });
         group.add(new Konva.Text({
             x: 27, y: previewY + 119,
-            text: item.page_count ? `${String(item.page_count).padStart(2, '0')} PAGES` : 'PDF DOCUMENT',
+            text: isPageReference
+                ? `${item.location_label.toUpperCase()} / ${item.page_number} OF ${item.page_count}`
+                : item.document_type === 'image'
+                    ? 'IMAGE PREVIEW'
+                    : (item.page_count
+                        ? `${String(item.page_count).padStart(2, '0')} ${item.document_type === 'pptx' ? 'SLIDES' : 'PAGES'}`
+                        : `${item.document_type.toUpperCase()} DOCUMENT`),
             fontFamily: 'DM Mono, Consolas, monospace', fontSize: 7,
             fill: themeValue('--workspace-muted'), listening: false,
         }));
@@ -357,12 +396,23 @@ const connectionWorldGroup = root.querySelector('[data-connection-world-group]')
         });
         selectionRail.hidden = selectedIds.size === 0;
         root.querySelector('[data-selection-count]').textContent = String(selectedIds.size);
+        const selectedItems = canvasItems.filter((item) => selectedIds.has(item.id));
+        connectSelectionButton.hidden = selectedItems.length !== 2
+            || selectedItems.some((item) => !item.reference_id);
         if (selectedIds.size === 1) {
             activeDocument = canvasItems.find((item) => item.id === [...selectedIds][0]) || null;
             showInspector(activeDocument);
         } else {
             activeDocument = null;
             inspector.hidden = true;
+        }
+        if (transformer) {
+            const selectedItem = selectedItems.length === 1 ? selectedItems[0] : null;
+            transformer.nodes(
+                selectedItem?.document_type === 'image' && groups.has(selectedItem.id)
+                    ? [groups.get(selectedItem.id)]
+                    : [],
+            );
         }
         layer.batchDraw();
     };
@@ -376,26 +426,48 @@ const connectionWorldGroup = root.querySelector('[data-connection-world-group]')
         root.querySelector('[data-inspector-document-content]').hidden = false;
         root.querySelector('[data-inspector-connection-details]').hidden = true;
         inspector.hidden = false;
+        const isReference = Boolean(item.reference_id);
+        const isImageReference = item.object_type === 'image_reference';
+        root.querySelector('[data-inspector-kind]').textContent =
+            isImageReference ? 'IMAGE REFERENCE' : (isReference ? 'CONTENT REFERENCE' : item.document_type.toUpperCase());
         root.querySelector('[data-inspector-index]').textContent = String(item.id).padStart(3, '0');
         root.querySelector('[data-inspector-title]').textContent = item.title;
-        root.querySelector('[data-inspector-filename]').textContent = item.filename;
-        root.querySelector('[data-inspector-pages]').textContent = item.page_count ?? '—';
+        root.querySelector('[data-inspector-filename]').textContent = item.is_stale
+            ? `${item.filename} · Source replaced, review this reference`
+            : item.filename;
+        root.querySelector('[data-inspector-pages]').textContent =
+            isReference ? (item.page_number ?? item.location_label) : (item.page_count ?? '—');
+        root.querySelector('[data-inspector-page-label]').textContent =
+            isReference ? '' : (item.document_type === 'pptx' ? 'slides' : 'pages');
         root.querySelector('[data-inspector-size]').textContent = formatFileSize(item.file_size);
         root.querySelector('[data-inspector-date]').textContent = new Date(item.created_at).toLocaleDateString();
         root.querySelector('[data-manage-document]').href = item.manage_url;
+        root.querySelector('[data-delete-document]').textContent =
+            isReference ? 'Remove reference card' : 'Delete document';
+        root.querySelector('[data-open-reader]').disabled = !item.preview_ready;
+        root.querySelector('[data-open-reader]').textContent = item.preview_ready
+            ? (item.document_type === 'image' ? 'Open image' : `Open ${item.document_type === 'pptx' ? 'slides' : 'document'}`)
+            : 'Preview processing';
 
-        const connections = connectionForItem(item.id);
+        const connections = item.reference_id
+            ? connectionForItem(item.id)
+            : canvasConnections.filter(
+                (connection) => connection.source.document_id === item.document_id
+                    || connection.target.document_id === item.document_id,
+            );
         const connectionList = root.querySelector('[data-inspector-connected-list]');
         connectionList.replaceChildren();
         root.querySelector('[data-inspector-connection-count]').textContent = String(connections.length);
         root.querySelector('[data-inspector-connected-empty]').hidden = connections.length > 0;
         connections.forEach((connection) => {
-            const isSourceDocument = connection.source_item_id === item.id;
+            const isSourceDocument = item.reference_id
+                ? connection.source_item_id === item.id
+                : connection.source.document_id === item.document_id;
             const reference = isSourceDocument ? connection.target : connection.source;
             const listItem = document.createElement('li');
             const button = document.createElement('button');
             button.type = 'button';
-            button.textContent = `${connection.relationship_type_display} · ${reference.document_title} · p. ${reference.page_number}`;
+            button.textContent = `${connection.relationship_type_display} · ${reference.document_title} · ${reference.location_label}`;
             button.addEventListener('click', () => openReference(reference));
             listItem.append(button);
             if (reference.selected_text) {
@@ -428,7 +500,7 @@ const connectionWorldGroup = root.querySelector('[data-connection-world-group]')
             root.querySelector(`[data-connection-${side}-title]`).textContent = reference.document_title;
             const staleSuffix = reference.is_stale ? ' · PDF replaced, check reference' : '';
             root.querySelector(`[data-connection-${side}-meta]`).textContent =
-                `${reference.kind === 'page' ? 'Page reference' : 'Passage reference'} · page ${reference.page_number}${staleSuffix}`;
+                `${reference.location_label}${reference.page_number ? ` · ${reference.page_number}` : ''}${staleSuffix}`;
             const excerpt = root.querySelector(`[data-connection-${side}-excerpt]`);
             excerpt.textContent = reference.selected_text || '';
             excerpt.hidden = !reference.selected_text;
@@ -449,11 +521,19 @@ const connectionWorldGroup = root.querySelector('[data-connection-world-group]')
 
     const openReader = (item, hash = '') => {
         if (!item) return;
+        if (!item.preview_ready) {
+            setSaveStatus('saving', 'This preview is still processing.');
+            return;
+        }
         window.clearTimeout(saveTimer);
         saveState();
         activeDocument = item;
         root.querySelector('[data-overlay-document-title]').textContent = item.title.toUpperCase();
-        readerFrame.src = `${item.reader_url}?embed=1&workspace=1${hash}`;
+        const readerUrl = new URL(item.reader_url, window.location.origin);
+        readerUrl.searchParams.set('embed', '1');
+        readerUrl.searchParams.set('workspace', '1');
+        if (hash) readerUrl.hash = hash.replace(/^#/, '');
+        readerFrame.src = readerUrl.toString();
         readerOverlay.hidden = false;
         root.querySelector('[data-close-reader]').focus();
     };
@@ -465,9 +545,16 @@ const connectionWorldGroup = root.querySelector('[data-connection-world-group]')
         root.querySelector('[data-close-reader]').focus();
     };
 
+    const itemForReference = (reference) => (
+        canvasItems.find((item) => item.reference_id === reference.id)
+        || canvasItems.find(
+            (item) => item.object_type === 'document' && item.document_id === reference.document_id,
+        )
+    );
+
     const syncConnection = (connection) => {
-        const sourceItem = canvasItems.find((item) => item.document_id === connection.source.document_id);
-        const targetItem = canvasItems.find((item) => item.document_id === connection.target.document_id);
+        const sourceItem = itemForReference(connection.source);
+        const targetItem = itemForReference(connection.target);
         if (!sourceItem || !targetItem) return;
         const updated = {
             ...connection,
@@ -480,6 +567,28 @@ const connectionWorldGroup = root.querySelector('[data-connection-world-group]')
         renderConnections();
         if (activeConnection?.id === updated.id) showConnectionInspector(updated);
         if (activeDocument) showInspector(activeDocument);
+    };
+
+    const syncCanvasItems = (items) => {
+        if (!Array.isArray(items) || !items.length) return;
+        const itemsById = new Map(canvasItems.map((item) => [item.id, item]));
+        items.forEach((item) => itemsById.set(item.id, {...itemsById.get(item.id), ...item}));
+        canvasItems.splice(0, canvasItems.length, ...itemsById.values());
+        canvasConnections = canvasConnections.map((connection) => {
+            const sourceItem = itemForReference(connection.source);
+            const targetItem = itemForReference(connection.target);
+            return sourceItem && targetItem
+                ? {
+                    ...connection,
+                    source_item_id: sourceItem.id,
+                    target_item_id: targetItem.id,
+                }
+                : connection;
+        });
+        renderObjects();
+        renderConnections();
+        emptyState.hidden = canvasItems.length > 0;
+        scheduleThumbnailRefresh();
     };
 
     const deleteConnection = async (connection) => {
@@ -510,6 +619,81 @@ const connectionWorldGroup = root.querySelector('[data-connection-world-group]')
         }
     };
 
+    const updateConnectionDialogEndpoints = () => {
+        root.querySelector('[data-canvas-source-title]').textContent =
+            `${pendingConnectionEndpoints[0].document_title} · ${pendingConnectionEndpoints[0].title}${pendingConnectionEndpoints[0].is_stale ? ' · stale' : ''}`;
+        root.querySelector('[data-canvas-target-title]').textContent =
+            `${pendingConnectionEndpoints[1].document_title} · ${pendingConnectionEndpoints[1].title}${pendingConnectionEndpoints[1].is_stale ? ' · stale' : ''}`;
+    };
+
+    const openCanvasConnectionDialog = () => {
+        const selectedItems = [...selectedIds].map(
+            (id) => canvasItems.find((item) => item.id === id),
+        );
+        if (
+            selectedItems.length !== 2
+            || selectedItems.some((item) => !item?.reference_id)
+        ) return;
+        pendingConnectionEndpoints = selectedItems.map((item) => ({
+            reference_id: item.reference_id,
+            title: item.title,
+            document_title: item.document_title,
+            is_stale: item.is_stale,
+        }));
+        connectionForm.reset();
+        root.querySelector('[data-canvas-connection-type]').value = 'related_to';
+        root.querySelector('[data-canvas-connection-error]').hidden = true;
+        updateConnectionDialogEndpoints();
+        connectionDialog.showModal();
+        root.querySelector('[data-canvas-connection-type]').focus();
+    };
+
+    const saveCanvasConnection = async (event) => {
+        event.preventDefault();
+        if (pendingConnectionEndpoints.length !== 2) return;
+        const submitButton = connectionForm.querySelector('[type="submit"]');
+        const error = root.querySelector('[data-canvas-connection-error]');
+        submitButton.disabled = true;
+        error.hidden = true;
+        const connectionUrl = new URL(root.dataset.connectionCreateUrl, window.location.origin);
+        connectionUrl.searchParams.set('embed', '1');
+        connectionUrl.searchParams.set('workspace', '1');
+        try {
+            const response = await fetch(connectionUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken(),
+                },
+                body: JSON.stringify({
+                    source_reference_id: pendingConnectionEndpoints[0].reference_id,
+                    target_reference_id: pendingConnectionEndpoints[1].reference_id,
+                    relationship_type: root.querySelector('[data-canvas-connection-type]').value,
+                    label: root.querySelector('[data-canvas-connection-label]').value,
+                    explanation: root.querySelector('[data-canvas-connection-explanation]').value,
+                }),
+            });
+            let result;
+            try {
+                result = await response.json();
+            } catch {
+                throw new Error('The server returned an unreadable response.');
+            }
+            if (!response.ok || !result.connection) {
+                throw new Error(result.error || 'Could not save this connection.');
+            }
+            syncConnection(result.connection);
+            connectionDialog.close();
+            setSaveStatus('saved', 'Connection added to project knowledge');
+        } catch (saveError) {
+            error.textContent = saveError.message || 'Could not save this connection.';
+            error.hidden = false;
+        } finally {
+            submitButton.disabled = false;
+        }
+    };
+
     const closeReader = () => {
         readerOverlay.hidden = true;
         readerFrame.src = 'about:blank';
@@ -518,20 +702,38 @@ const connectionWorldGroup = root.querySelector('[data-connection-world-group]')
 
     const confirmDelete = async (items) => {
         if (!items.length) return;
-        const description = items.length === 1
-            ? `Delete “${items[0].title}”?`
-            : `Delete these ${items.length} documents?`;
-        if (!window.confirm(`${description} This cannot be undone.`)) return;
+        const documents = items.filter((item) => item.object_type === 'document');
+        const referenceCards = items.filter(
+            (item) => ['page_reference', 'image_reference'].includes(item.object_type),
+        );
+        const description = documents.length && referenceCards.length
+            ? `Delete ${documents.length} document${documents.length === 1 ? '' : 's'} and remove ${referenceCards.length} reference card${referenceCards.length === 1 ? '' : 's'}? Removing cards keeps their references and relationships; deleting documents cannot be undone.`
+            : referenceCards.length
+                ? `Remove ${referenceCards.length} reference card${referenceCards.length === 1 ? '' : 's'}? Saved references and relationships will remain.`
+                : documents.length === 1
+                    ? `Delete “${documents[0].title}”? This cannot be undone.`
+                    : `Delete these ${documents.length} documents? This cannot be undone.`;
+        if (!window.confirm(description)) return;
 
-        setSaveStatus('saving', 'Deleting documents…');
-        try {
-            const responses = await Promise.all(items.map((item) => fetch(item.delete_url, {
+        const documentIds = new Set(documents.map((item) => item.document_id));
+        const cardsToRemove = referenceCards.filter((item) => !documentIds.has(item.document_id));
+        const requests = [
+            ...documents.map((item) => fetch(item.delete_url, {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: {'X-CSRFToken': csrfToken()},
-            })));
+            })),
+            ...cardsToRemove.map((item) => fetch(item.delete_url, {
+                method: item.delete_method || 'DELETE',
+                credentials: 'same-origin',
+                headers: {'X-CSRFToken': csrfToken()},
+            })),
+        ];
+        setSaveStatus('saving', 'Updating canvas…');
+        try {
+            const responses = await Promise.all(requests);
             if (responses.some((response) => !response.ok)) {
-                throw new Error('Some documents could not be deleted. Refresh and try again.');
+                throw new Error('Some canvas items could not be updated. Refresh and try again.');
             }
             window.location.reload();
         } catch (error) {
@@ -608,12 +810,35 @@ const connectionWorldGroup = root.querySelector('[data-connection-world-group]')
     const renderThumbnail = async (item, group) => {
         group.setAttr('thumbnailStarted', true);
         try {
+            if (item.document_type === 'image') {
+                const image = new Image();
+                image.onload = () => {
+                    thumbnails.set(item.id, image);
+                    const currentGroup = groups.get(item.id);
+                    if (currentGroup) {
+                        const position = currentGroup.position();
+                        const zIndex = currentGroup.getZIndex();
+                        currentGroup.destroy();
+                        const replacement = createCanvasObject(item);
+                        replacement.position(position);
+                        replacement.setAttr('thumbnailStarted', true);
+                        groups.set(item.id, replacement);
+                        layer.add(replacement);
+                        replacement.setZIndex(Math.min(zIndex, layer.getChildren().length - 1));
+                        layer.batchDraw();
+                    }
+                };
+                image.onerror = () => group.setAttr('thumbnailFailed', true);
+                image.src = item.thumbnail_url;
+                return;
+            }
+            if (!item.preview_ready) return;
             if (!pdfjs) {
                 pdfjs = await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs');
                 pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs';
             }
             const pdfDocument = await pdfjs.getDocument({url: item.file_url, withCredentials: true}).promise;
-            const page = await pdfDocument.getPage(1);
+            const page = await pdfDocument.getPage(item.page_number || 1);
             const base = page.getViewport({scale: 1});
             const scale = Math.min(218 / base.width, 132 / base.height);
             const viewport = page.getViewport({scale});
@@ -628,7 +853,7 @@ const connectionWorldGroup = root.querySelector('[data-connection-world-group]')
                 const position = currentGroup.position();
                 const zIndex = currentGroup.getZIndex();
                 currentGroup.destroy();
-                const replacement = createDocumentObject(item);
+                const replacement = createCanvasObject(item);
                 replacement.position(position);
                 replacement.setAttr('thumbnailStarted', true);
                 groups.set(item.id, replacement);
@@ -653,7 +878,13 @@ const connectionWorldGroup = root.querySelector('[data-connection-world-group]')
         const bottom = (size.height - stage.y()) / scale + 420;
         canvasItems.forEach((item) => {
             const group = groups.get(item.id);
-            if (!group || group.getAttr('thumbnailStarted') || thumbnails.has(item.id)) return;
+            if (
+                !group
+                || group.getAttr('thumbnailStarted')
+                || group.getAttr('thumbnailFailed')
+                || thumbnails.has(item.id)
+                || !item.preview_ready
+            ) return;
             if (
                 item.position_x + item.width < left
                 || item.position_x > right
@@ -664,9 +895,12 @@ const connectionWorldGroup = root.querySelector('[data-connection-world-group]')
         });
     };
 
-    const createDocumentObject = (item) => {
+    const createCanvasObject = (item) => {
         const width = item.width;
         const height = item.height;
+        const isPageReference = item.object_type === 'page_reference';
+        const isImageReference = item.object_type === 'image_reference';
+        const isReference = Boolean(item.reference_id);
         const accent = themeValue('--workspace-accent');
         const line = themeValue('--workspace-line');
         const panel = themeValue('--workspace-panel-solid');
@@ -691,7 +925,13 @@ const connectionWorldGroup = root.querySelector('[data-connection-world-group]')
             x: 0, y: 0, width, height: 3, fill: accent, listening: false,
         }));
         group.add(new Konva.Text({
-            x: 14, y: 16, text: 'FOLIO / PDF', fill: accent,
+            x: 14, y: 16,
+            text: isPageReference
+                ? `${item.is_stale ? 'FOLIO / STALE ' : 'FOLIO / '}${item.document_type === 'pptx' ? 'SLIDE' : 'PDF PAGE'}`
+                : isImageReference
+                    ? (item.is_stale ? 'FOLIO / STALE IMAGE' : 'FOLIO / IMAGE')
+                    : `FOLIO / ${item.document_type.toUpperCase()}`,
+            fill: accent,
             fontFamily: 'DM Mono, Consolas, monospace', fontSize: 8, letterSpacing: 1,
             listening: false,
         }));
@@ -713,8 +953,14 @@ const connectionWorldGroup = root.querySelector('[data-connection-world-group]')
             listening: false,
         }));
         group.add(new Konva.Text({
-            x: 15, y: 263, width: width - 30,
-            text: `${item.page_count ?? '—'} PAGES  ·  ${formatFileSize(item.file_size).toUpperCase()}`,
+            x: 15, y: height - 61, width: width - 30,
+            text: isPageReference
+                ? `${item.document_title}  ·  ${item.location_label.toUpperCase()} ${item.page_number} / ${item.page_count ?? '—'}`
+                : isImageReference
+                    ? `${item.document_title}  ·  IMAGE`
+                    : item.document_type === 'image'
+                        ? `${item.width} × ${item.height} PX  ·  ${formatFileSize(item.file_size).toUpperCase()}`
+                        : `${item.page_count ?? '—'} ${item.document_type === 'pptx' ? 'SLIDES' : 'PAGES'}  ·  ${formatFileSize(item.file_size).toUpperCase()}`,
             fill: muted, fontFamily: 'DM Mono, Consolas, monospace',
             fontSize: 7, letterSpacing: .4, listening: false,
         }));
@@ -723,7 +969,10 @@ const connectionWorldGroup = root.querySelector('[data-connection-world-group]')
             stroke: line, strokeWidth: 1, listening: false,
         }));
         group.add(new Konva.Text({
-            x: 15, y: height - 32, text: 'OPEN READER',
+            x: 15, y: height - 32,
+            text: isReference
+                ? (isImageReference ? 'OPEN IMAGE' : `OPEN ${item.location_label.toUpperCase()}`)
+                : (item.document_type === 'image' ? 'OPEN IMAGE' : 'OPEN READER'),
             fill: accent, fontFamily: 'DM Mono, Consolas, monospace',
             fontSize: 8, letterSpacing: .8, name: 'open-hit', listening: true,
         }));
@@ -748,14 +997,34 @@ const connectionWorldGroup = root.querySelector('[data-connection-world-group]')
             }
             const original = event.evt || {};
             const multi = original.ctrlKey || original.metaKey || original.shiftKey;
+            const mobileReferenceSelection = window.matchMedia('(max-width: 760px)').matches
+                && selectedIds.size > 0
+                && item.reference_id
+                && [...selectedIds].every((id) => (
+                    canvasItems.find((selectedItem) => selectedItem.id === id)?.reference_id
+                ));
             if (multi && selectedIds.has(item.id)) {
                 const next = new Set(selectedIds);
                 next.delete(item.id);
                 selectItems(next);
             } else if (multi) {
                 selectItems(new Set([...selectedIds, item.id]));
+            } else if (mobileReferenceSelection && selectedIds.has(item.id)) {
+                if (selectedIds.size === 1) {
+                    showInspector(item);
+                } else {
+                    const next = new Set(selectedIds);
+                    next.delete(item.id);
+                    selectItems(next);
+                }
+            } else if (mobileReferenceSelection && selectedIds.size === 1) {
+                selectItems(new Set([...selectedIds, item.id]));
+            } else if (mobileReferenceSelection) {
+                return;
             } else if (!selectedIds.has(item.id)) {
                 selectItems(new Set([item.id]));
+            } else if (inspector.hidden) {
+                showInspector(item);
             }
         });
 
@@ -818,20 +1087,29 @@ const connectionWorldGroup = root.querySelector('[data-connection-world-group]')
                 {x: group.x(), y: group.y(), zIndex: group.getZIndex()},
             ]),
         );
+        if (transformer) transformer.remove();
         layer.destroyChildren();
         groups.clear();
         canvasItems.forEach((item) => {
-            const group = createDocumentObject(item);
+            const group = createCanvasObject(item);
             const position = positions.get(item.id);
             groups.set(item.id, group);
             layer.add(group);
             group.position(position || {x: item.position_x, y: item.position_y});
             group.setZIndex(Math.max(0, position ? position.zIndex : item.z_index));
         });
+        if (transformer) layer.add(transformer);
         layer.batchDraw();
     };
 
     const clearSelection = () => selectItems(new Set());
+
+    const closeInspector = () => {
+        inspector.hidden = true;
+        activeDocument = null;
+        activeConnection = null;
+        connectionNodes.forEach((node) => node.classList.remove('is-selected'));
+    };
 
     const onKeyDown = (event) => {
         if (readerOverlay && !readerOverlay.hidden) {
@@ -903,6 +1181,35 @@ const connectionWorldGroup = root.querySelector('[data-connection-world-group]')
             y: size.height / 2 + initialCamera.y,
         });
         renderObjects();
+        transformer = new Konva.Transformer({
+            rotateEnabled: false,
+            flipEnabled: false,
+            keepRatio: false,
+            enabledAnchors: ['top-left', 'top-right', 'bottom-left', 'bottom-right'],
+            boundBoxFunc: (oldBox, newBox) => (
+                newBox.width < 180
+                || newBox.height < 220
+                || newBox.width > 1200
+                || newBox.height > 1200
+                    ? oldBox
+                    : newBox
+            ),
+        });
+        layer.add(transformer);
+        transformer.on('transformend', () => {
+            const group = transformer.nodes()[0];
+            const item = group && canvasItems.find(
+                (canvasItem) => canvasItem.id === Number(group.id().replace('document-', '')),
+            );
+            if (!group || !item) return;
+            item.width = Math.round(group.width() * group.scaleX());
+            item.height = Math.round(group.height() * group.scaleY());
+            group.scale({x: 1, y: 1});
+            renderObjects();
+            selectItems(selectedIds);
+            scheduleSave();
+            scheduleThumbnailRefresh();
+        });
         renderConnections();
         updateZoomLabel();
         emptyState.hidden = canvasItems.length > 0;
@@ -942,6 +1249,16 @@ const connectionWorldGroup = root.querySelector('[data-connection-world-group]')
         root.querySelector('[data-fit-overview]').addEventListener('click', fitOverview);
         root.querySelector('[data-reset-camera]').addEventListener('click', resetCamera);
         root.querySelector('[data-clear-selection]').addEventListener('click', clearSelection);
+        connectSelectionButton.addEventListener('click', openCanvasConnectionDialog);
+        connectionForm.addEventListener('submit', saveCanvasConnection);
+        root.querySelector('[data-cancel-canvas-connection]').addEventListener('click', () => {
+            connectionDialog.close();
+            pendingConnectionEndpoints = [];
+        });
+        root.querySelector('[data-swap-connection-ends]').addEventListener('click', () => {
+            pendingConnectionEndpoints.reverse();
+            updateConnectionDialogEndpoints();
+        });
         root.querySelector('[data-delete-selection]').addEventListener('click', () => {
             confirmDelete(canvasItems.filter((item) => selectedIds.has(item.id)));
         });
@@ -966,7 +1283,7 @@ const connectionWorldGroup = root.querySelector('[data-connection-world-group]')
         root.querySelector('[data-delete-canvas-connection]').addEventListener('click', () => {
             if (activeConnection) deleteConnection(activeConnection);
         });
-        root.querySelector('[data-inspector-close]').addEventListener('click', clearSelection);
+        root.querySelector('[data-inspector-close]').addEventListener('click', closeInspector);
         root.querySelector('[data-close-reader]').addEventListener('click', closeReader);
         retrySave.addEventListener('click', saveState);
         root.querySelector('[data-workspace-menu-toggle]').addEventListener('click', (event) => {
@@ -987,6 +1304,12 @@ const connectionWorldGroup = root.querySelector('[data-connection-world-group]')
         window.addEventListener('message', (event) => {
             if (event.origin !== window.location.origin || event.source !== readerFrame.contentWindow) return;
             if (event.data?.type === 'folio:reader-close') closeReader();
+            if (
+                event.data?.type === 'folio:canvas-items-change'
+                && event.data.action === 'upsert'
+            ) {
+                syncCanvasItems(event.data.items);
+            }
             if (event.data?.type === 'folio:connection-change') {
                 if (event.data.action === 'upsert' && event.data.connection) {
                     syncConnection(event.data.connection);

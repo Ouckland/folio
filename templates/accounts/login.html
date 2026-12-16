@@ -9,6 +9,7 @@
     <a class="wordmark signin-wordmark" href="{% url 'home' %}">folio.</a>
     <div class="signin-card">
         <p class="section-label">Welcome to Folio</p>
+        {% if not demo_login_enabled %}
         <div class="auth-tabs" role="tablist" aria-label="Choose an authentication option">
             <a href="{% url 'account_login' %}{% if redirect_field_value %}?{{ redirect_field_name }}={{ redirect_field_value|urlencode }}{% endif %}" id="sign-in-tab" role="tab" data-auth-tab="login"
                aria-controls="sign-in-panel" aria-selected="{% if auth_mode == 'login' %}true{% else %}false{% endif %}"
@@ -64,6 +65,25 @@
                 <button class="button button-primary auth-submit" type="submit">Create Account</button>
             </form>
         </section>
+        {% else %}
+        <section class="auth-panel auth-demo-panel">
+            <span class="auth-panel-mark" aria-hidden="true">{% include "components/icon.html" with name="book-open" size=26 %}</span>
+            <h1>Explore the demo.</h1>
+            <p>Enter the temporary access code to open the Folio workspace.</p>
+            <form method="post" action="{% url 'account_demo_login' %}" class="auth-form">
+                {% csrf_token %}
+                {% if redirect_field_value %}
+                <input type="hidden" name="{{ redirect_field_name }}" value="{{ redirect_field_value }}">
+                {% endif %}
+                <div class="auth-field">
+                    <label for="demo-passcode">Demo access code</label>
+                    <input id="demo-passcode" name="demo_passcode" type="password"
+                           autocomplete="current-password" required>
+                </div>
+                <button class="button button-primary auth-submit" type="submit">Open demo workspace</button>
+            </form>
+        </section>
+        {% endif %}
 
         {% if messages %}
         <div class="auth-messages" role="status" aria-live="polite">

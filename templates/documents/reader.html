@@ -5,11 +5,20 @@
 {% block shell_label %}Reader{% endblock %}
 
 {% block content %}
-<section class="pdf-reader" data-pdf-reader
+<section class="{% if document.document_type == 'image' %}image-reader{% else %}pdf-reader{% endif %}"
+         {% if document.document_type == 'image' %}data-image-reader{% else %}data-pdf-reader{% endif %}
          data-pdf-url="{% url 'documents:file' library_id=library.pk document_id=document.pk %}"
+         data-image-url="{% url 'documents:file' library_id=library.pk document_id=document.pk %}"
          data-reference-save-url="{{ reference_save_url }}{% if embedded %}?embed=1&amp;workspace=1{% endif %}"
          data-connection-create-url="{{ connection_create_url }}{% if embedded %}?embed=1&amp;workspace=1{% endif %}"
+         data-page-cards-url="{{ page_cards_url }}"
+         data-image-cards-url="{{ image_cards_url }}"
+         data-workspace-url="{% url 'libraries:detail' pk=library.pk %}"
+         data-document-id="{{ document.pk }}"
+         data-document-revision="{{ document.file_revision }}"
          data-pdf-name="{{ document.title }}"
+         data-document-type="{{ document.document_type }}"
+         data-processing-status="{{ document.processing_status }}"
          data-embedded-reader="{{ embedded|yesno:'true,false' }}">
     <header class="reader-header">
         <div class="reader-document-title">
@@ -21,32 +30,70 @@
                 <a class="reader-back-link" href="{% url 'documents:library' library_id=library.pk %}" aria-label="Back to documents">← Documents</a>
             {% endif %}
             <h1>{{ document.title }}</h1>
-            <span>{{ document.page_count }} page{{ document.page_count|pluralize }}</span>
+            {% if document.page_count %}
+                <span>{{ document.page_count }} {{ document.content_unit_label }}{{ document.page_count|pluralize }}</span>
+            {% elif document.document_type == 'image' %}
+                <span>{{ document.mime_type }}</span>
+            {% else %}
+                <span class="processing-status status-{{ document.processing_status }}">{{ document.get_processing_status_display }}</span>
+            {% endif %}
         </div>
-        <a class="quiet-button reader-download" href="{% url 'documents:download' library_id=library.pk document_id=document.pk %}">Download PDF</a>
+        <a class="quiet-button reader-download" href="{% url 'documents:download' library_id=library.pk document_id=document.pk %}">Download original</a>
     </header>
 
-    <div class="reader-toolbar" role="toolbar" aria-label="PDF controls">
-        <div class="reader-page-controls" role="group" aria-label="Page navigation">
-            <button type="button" class="reader-control" data-previous-page disabled aria-label="Previous page" title="Previous page">{% include "components/icon.html" with name="chevron-left" %}</button>
+    {% if document.document_type == 'image' %}
+    <div class="image-reader-toolbar">
+        <input type="text" maxlength="255" placeholder="Reference label (optional)" aria-label="Image reference label" data-image-reference-label>
+        <button class="reader-control" type="button" data-save-image-reference>Save image reference</button>
+        <button class="reader-control" type="button" data-toggle-image-region aria-pressed="false">Select image region</button>
+        <button class="reader-control" type="button" data-add-image-canvas>Add image to canvas</button>
+    </div>
+    <p class="reader-reference-error" data-image-reader-error role="alert" hidden></p>
+    <p class="reader-status" data-image-reader-status role="status" aria-live="polite">Loading image…</p>
+    <div class="image-reader-viewport">
+        <div class="image-reader-stage" data-image-stage>
+            <img src="{% url 'documents:file' library_id=library.pk document_id=document.pk %}"
+                 alt="{{ document.title }}" data-image-source>
+            <div class="image-region-layer" data-image-region-layer aria-label="Image reference region"></div>
+        </div>
+    </div>
+    {% elif document.document_type == 'docx' and not document.preview_ready or document.document_type == 'pptx' and not document.preview_ready %}
+    <section class="office-processing-panel" data-office-processing
+             data-status-url="{% url 'documents:processing-status' library_id=library.pk document_id=document.pk %}"
+             data-retry-url="{% url 'documents:processing-retry' library_id=library.pk document_id=document.pk %}">
+        <p class="eyebrow">Preview processing</p>
+        <h2>{{ document.get_document_type_display }} is not ready yet</h2>
+        <p data-office-processing-message>{{ document.get_processing_status_display }}{% if document.processing_error %} · {{ document.processing_error }}{% endif %}</p>
+        {% if document.processing_status == 'failed' %}
+            <button type="button" class="reader-control" data-retry-office-processing>Retry preview</button>
+        {% else %}
+            <p>Office previews are generated by the scheduled document processor. This page will check for completion.</p>
+        {% endif %}
+    </section>
+    {% endif %}
+
+    {% if document.document_type != 'image' and document.preview_ready %}
+    <div class="reader-toolbar" role="toolbar" aria-label="Document controls">
+        <div class="reader-page-controls" role="group" aria-label="{{ document.content_unit_label|title }} navigation">
+            <button type="button" class="reader-control" data-previous-page disabled aria-label="Previous {{ document.content_unit_label }}" title="Previous {{ document.content_unit_label }}">{% include "components/icon.html" with name="chevron-left" %}</button>
             <div class="reader-page-current">
-                <label for="reader-page-number">Page</label>
-                <input id="reader-page-number" type="number" min="1" value="1" data-page-number aria-label="Current page">
+                <label for="reader-page-number">{{ document.content_unit_label|title }}</label>
+                <input id="reader-page-number" type="number" min="1" value="1" data-page-number aria-label="Current {{ document.content_unit_label }}">
                 <span>of <span data-page-count>{{ document.page_count|default:"—" }}</span></span>
             </div>
-            <button type="button" class="reader-control" data-next-page disabled aria-label="Next page" title="Next page">{% include "components/icon.html" with name="chevron-right" %}</button>
+            <button type="button" class="reader-control" data-next-page disabled aria-label="Next {{ document.content_unit_label }}" title="Next {{ document.content_unit_label }}">{% include "components/icon.html" with name="chevron-right" %}</button>
         </div>
         <div class="reader-zoom-controls" role="group" aria-label="Zoom controls">
             <button type="button" class="reader-control" data-zoom-out aria-label="Zoom out" title="Zoom out">{% include "components/icon.html" with name="zoom-out" %}</button>
             <span class="reader-zoom-level" data-zoom-level>100%</span>
             <button type="button" class="reader-control" data-zoom-in aria-label="Zoom in" title="Zoom in">{% include "components/icon.html" with name="zoom-in" %}</button>
             <button type="button" class="reader-control fit-width-control" data-fit-width
-                    aria-label="Fit page to width" title="Fit page to width">
+                    aria-label="Fit {{ document.content_unit_label }} to width" title="Fit {{ document.content_unit_label }} to width">
                 {% include "components/icon.html" with name="scan" size=15 %}<span>Fit</span>
             </button>
         </div>
         <form class="reader-search" data-search-form role="search">
-            <label class="visually-hidden" for="reader-search-input">Search this PDF</label>
+            <label class="visually-hidden" for="reader-search-input">Search this document</label>
             <input id="reader-search-input" type="search" placeholder="Search in document" data-search-input>
             <button class="reader-control reader-search-submit" type="submit" title="Search in document" aria-label="Search in document">
                 {% include "components/icon.html" with name="search" size=15 %}<span>Search</span>
@@ -55,11 +102,42 @@
             <button type="button" class="reader-control" data-search-previous disabled aria-label="Previous search result" title="Previous search result">{% include "components/icon.html" with name="chevron-left" %}</button>
             <button type="button" class="reader-control" data-search-next disabled aria-label="Next search result" title="Next search result">{% include "components/icon.html" with name="chevron-right" %}</button>
         </form>
-        <button type="button" class="reader-control reader-save-page" data-save-page-reference aria-label="Save a page reference"
-                title="Save a reference to this page">
-            {% include "components/icon.html" with name="bookmark" size=15 %}<span>Save page</span>
+        <button type="button" class="reader-control reader-save-page" data-save-page-reference aria-label="Save a {{ document.content_unit_label }} reference"
+                title="Save a reference to this {{ document.content_unit_label }}">
+            {% include "components/icon.html" with name="bookmark" size=15 %}<span>Save {{ document.content_unit_label }}</span>
+        </button>
+        <button type="button" class="reader-control reader-page-selection-toggle"
+                data-toggle-page-selection aria-expanded="false" aria-controls="reader-page-selection">
+            Select {{ document.content_unit_label }}s
         </button>
     </div>
+
+    <section class="reader-page-selection" id="reader-page-selection" data-page-selection hidden
+             aria-labelledby="reader-page-selection-heading">
+        <div class="reader-page-selection-copy">
+            <h2 id="reader-page-selection-heading">Add {{ document.content_unit_label }}s to the canvas</h2>
+            <p>Navigate through the document and select up to 100 {{ document.content_unit_label }}s before adding them.</p>
+        </div>
+        <div class="reader-page-selection-current">
+            <p data-current-page-selection>{{ document.content_unit_label|title }} 1 is not selected.</p>
+            <button type="button" class="reader-control" data-toggle-current-page aria-pressed="false">
+                Select current {{ document.content_unit_label }}
+            </button>
+        </div>
+        <div class="reader-page-selection-list">
+            <h3>Selected {{ document.content_unit_label }}s <span data-selected-page-count>0</span></h3>
+            <p data-selected-pages-empty>No {{ document.content_unit_label }}s selected.</p>
+            <ul data-selected-pages></ul>
+        </div>
+        <div class="reader-page-selection-actions">
+            <button type="button" class="reader-control reader-reference-submit"
+                    data-add-selected-pages disabled>Add selected to canvas</button>
+            <button type="button" class="reader-control" data-clear-selected-pages disabled>Clear</button>
+        </div>
+        <p class="reader-page-selection-status" data-page-selection-status role="status" aria-live="polite"></p>
+        <p class="reader-reference-error" data-page-selection-error role="alert" hidden></p>
+    </section>
+    {% endif %}
 
     <section class="reader-reference-composer" data-reference-composer hidden aria-labelledby="reference-composer-heading">
         <form data-reference-form>
@@ -83,21 +161,23 @@
     <details class="reader-references" id="references">
         <summary>Saved references <span data-reference-count>{{ references|length }}</span></summary>
         <p class="reader-references-empty" data-reference-empty {% if references %}hidden{% endif %}>
-            Page and passage references you save in this document will appear here.
+        References you save in this document will appear here.
         </p>
         <ol class="reader-reference-list" data-reference-list>
             {% for reference in references %}
                 <li class="reader-reference-item">
                     <a href="{% url 'documents:reference-reader' library_id=library.pk document_id=document.pk reference_id=reference.pk %}{% if embedded %}?embed=1&amp;workspace=1{% endif %}">
                         <span class="reader-reference-item-title">{{ reference.display_title }}</span>
-                        <span class="reader-reference-item-meta">{{ reference.get_kind_display }} · page {{ reference.page_number }}</span>
+                        <span class="reader-reference-item-meta">{{ reference.location_label }}{% if reference.page_number %} · {{ reference.page_number }}{% endif %}</span>
                         {% if reference.selected_text %}<span class="reader-reference-excerpt">{{ reference.selected_text }}</span>{% endif %}
                     </a>
-                    {% if reference.is_stale %}<span class="reader-reference-stale">PDF replaced · check reference</span>{% endif %}
-                    <button class="reader-reference-connect" type="button"
-                            data-start-connection data-reference-id="{{ reference.pk }}">
-                        Connect
-                    </button>
+                    {% if reference.is_stale %}<span class="reader-reference-stale">Source replaced · check reference</span>{% endif %}
+                    {% if document.document_type != 'image' %}
+                        <button class="reader-reference-connect" type="button"
+                                data-start-connection data-reference-id="{{ reference.pk }}">
+                            Connect
+                        </button>
+                    {% endif %}
                 </li>
             {% endfor %}
         </ol>
@@ -120,11 +200,11 @@
                     </div>
                     <div class="reader-connection-endpoints">
                         <a href="{{ connection.source_url }}">
-                            {{ connection.source_reference.document.title }} · p. {{ connection.source_reference.page_number }} · {{ connection.source_reference.display_title }}
+                            {{ connection.source_reference.document.title }} · {{ connection.source_reference.location_label }}{% if connection.source_reference.page_number %} {{ connection.source_reference.page_number }}{% endif %} · {{ connection.source_reference.display_title }}
                         </a>
                         <span aria-label="{% if connection.is_directional %}to{% else %}and{% endif %}">{% if connection.is_directional %}→{% else %}↔{% endif %}</span>
                         <a href="{{ connection.target_url }}">
-                            {{ connection.target_reference.document.title }} · p. {{ connection.target_reference.page_number }} · {{ connection.target_reference.display_title }}
+                            {{ connection.target_reference.document.title }} · {{ connection.target_reference.location_label }}{% if connection.target_reference.page_number %} {{ connection.target_reference.page_number }}{% endif %} · {{ connection.target_reference.display_title }}
                         </a>
                     </div>
                     {% if connection.explanation %}<p class="reader-connection-explanation">{{ connection.explanation }}</p>{% endif %}
@@ -137,21 +217,23 @@
                         {% if connection.source_reference.selected_text %}
                             <blockquote>{{ connection.source_reference.selected_text }}</blockquote>
                         {% else %}
-                            <p>Source is a page reference.</p>
+                            <p>Source is {% if connection.source_reference.kind == 'image' %}an image reference{% else %}a {{ connection.source_reference.document.content_unit_label }} reference{% endif %}.</p>
                         {% endif %}
                         {% if connection.target_reference.selected_text %}
                             <blockquote>{{ connection.target_reference.selected_text }}</blockquote>
                         {% else %}
-                            <p>Target is a page reference.</p>
+                            <p>Target is {% if connection.target_reference.kind == 'image' %}an image reference{% else %}a {{ connection.target_reference.document.content_unit_label }} reference{% endif %}.</p>
                         {% endif %}
                         {% if connection.source_reference.is_stale or connection.target_reference.is_stale %}
-                            <p class="reader-reference-stale">A PDF was replaced; review the saved reference before relying on its location.</p>
+                            <p class="reader-reference-stale">The source was replaced; review the saved reference before relying on its location.</p>
                         {% endif %}
                     </details>
-                    <div class="reader-connection-actions">
-                        <button class="reader-control" type="button" data-edit-connection>Edit</button>
-                        <button class="reader-control" type="button" data-delete-connection>Delete</button>
-                    </div>
+                    {% if document.document_type != 'image' %}
+                        <div class="reader-connection-actions">
+                            <button class="reader-control" type="button" data-edit-connection>Edit</button>
+                            <button class="reader-control" type="button" data-delete-connection>Delete</button>
+                        </div>
+                    {% endif %}
                 </li>
             {% endfor %}
         </ol>
@@ -170,7 +252,7 @@
                     <option value="">Choose a source</option>
                     {% for reference in project_references %}
                         <option value="{{ reference.pk }}">
-                            {{ reference.document.title }} · {{ reference.display_title }} · p. {{ reference.page_number }}{% if reference.is_stale %} · PDF replaced{% endif %}
+                            {{ reference.document.title }} · {{ reference.display_title }}{% if reference.page_number %} · {{ reference.location_label }} {{ reference.page_number }}{% endif %}{% if reference.is_stale %} · source replaced{% endif %}
                         </option>
                     {% endfor %}
                 </select>
@@ -180,7 +262,7 @@
                     <option value="">Choose a target</option>
                     {% for reference in project_references %}
                         <option value="{{ reference.pk }}">
-                            {{ reference.document.title }} · {{ reference.display_title }} · p. {{ reference.page_number }}{% if reference.is_stale %} · PDF replaced{% endif %}
+                            {{ reference.document.title }} · {{ reference.display_title }}{% if reference.page_number %} · {{ reference.location_label }} {{ reference.page_number }}{% endif %}{% if reference.is_stale %} · source replaced{% endif %}
                         </option>
                     {% endfor %}
                 </select>
@@ -211,18 +293,26 @@
         </form>
     </section>
 
-    <div class="reader-reference-notice" data-reference-notice role="status" hidden></div>
-    <p class="reader-status" data-reader-status role="status" aria-live="polite">Loading PDF…</p>
-    <div class="reader-error" data-reader-error role="alert" hidden></div>
-    <div class="reader-viewport" data-reader-viewport>
-        <div class="pdf-page" data-pdf-page>
-            <canvas data-pdf-canvas aria-label="Rendered PDF page"></canvas>
-            <div class="pdf-text-layer" data-pdf-text-layer></div>
-            <div class="pdf-search-layer" data-pdf-search-layer aria-hidden="true"></div>
-            <div class="pdf-reference-layer" data-pdf-reference-layer aria-hidden="true"></div>
+    {% if document.document_type != 'image' and document.preview_ready %}
+        <div class="reader-reference-notice" data-reference-notice role="status" hidden></div>
+        <p class="reader-status" data-reader-status role="status" aria-live="polite">Loading document…</p>
+        <div class="reader-error" data-reader-error role="alert" hidden></div>
+        <div class="reader-viewport" data-reader-viewport>
+            <div class="pdf-page" data-pdf-page>
+                <canvas data-pdf-canvas aria-label="Rendered {{ document.content_unit_label }}"></canvas>
+                <div class="pdf-text-layer" data-pdf-text-layer></div>
+                <div class="pdf-search-layer" data-pdf-search-layer aria-hidden="true"></div>
+                <div class="pdf-reference-layer" data-pdf-reference-layer aria-hidden="true"></div>
+            </div>
         </div>
-    </div>
+    {% endif %}
 </section>
 {% if initial_reference %}{{ initial_reference|json_script:"reader-initial-reference" }}{% endif %}
+{% if document.document_type == 'image' %}
+<script type="module" src="{% static 'documents/js/image-reader.js' %}"></script>
+{% elif document.document_type == 'docx' and not document.preview_ready or document.document_type == 'pptx' and not document.preview_ready %}
+<script src="{% static 'documents/js/processing.js' %}" defer></script>
+{% elif document.preview_ready %}
 <script type="module" src="{% static 'documents/js/pdf-reader.js' %}"></script>
+{% endif %}
 {% endblock %}

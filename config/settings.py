@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 from pathlib import Path
 import os
 
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -29,7 +30,30 @@ SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', 'django-insecure-development-only-ke
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('DJANGO_DEBUG', 'True').lower() in {'1', 'true', 'yes'}
 
-ALLOWED_HOSTS = [host.strip() for host in os.getenv('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if host.strip()]
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.getenv('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
+    if host.strip()
+]
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv('DJANGO_CSRF_TRUSTED_ORIGINS', '').split(',')
+    if origin.strip()
+]
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+DEMO_LOGIN_ENABLED = os.getenv('DEMO_LOGIN_ENABLED', 'False').lower() in {
+    '1',
+    'true',
+    'yes',
+}
+DEMO_LOGIN_EMAIL = os.getenv('DEMO_LOGIN_EMAIL', '').strip()
+DEMO_LOGIN_PASSCODE = os.getenv('DEMO_LOGIN_PASSCODE', '')
+if DEMO_LOGIN_ENABLED:
+    if not DEMO_LOGIN_EMAIL or len(DEMO_LOGIN_PASSCODE) < 24:
+        raise ImproperlyConfigured(
+            'Demo login requires DEMO_LOGIN_EMAIL and a passcode of at least 24 characters.'
+        )
 
 
 # Application definition
@@ -145,6 +169,27 @@ MEDIA_ROOT = BASE_DIR / 'media'
 MAX_PDF_UPLOAD_SIZE_MB = int(os.getenv('MAX_PDF_UPLOAD_SIZE_MB', '25'))
 if MAX_PDF_UPLOAD_SIZE_MB < 1:
     raise ValueError('MAX_PDF_UPLOAD_SIZE_MB must be a positive integer.')
+MAX_IMAGE_UPLOAD_SIZE_MB = int(os.getenv('MAX_IMAGE_UPLOAD_SIZE_MB', '25'))
+MAX_OFFICE_UPLOAD_SIZE_MB = int(os.getenv('MAX_OFFICE_UPLOAD_SIZE_MB', '25'))
+MAX_IMAGE_DIMENSION = int(os.getenv('MAX_IMAGE_DIMENSION', '12000'))
+MAX_IMAGE_PIXELS = int(os.getenv('MAX_IMAGE_PIXELS', '40000000'))
+IMAGE_THUMBNAIL_SIZE = int(os.getenv('IMAGE_THUMBNAIL_SIZE', '720'))
+OFFICE_CONVERSION_TIMEOUT_SECONDS = int(
+    os.getenv('OFFICE_CONVERSION_TIMEOUT_SECONDS', '120')
+)
+OFFICE_MAX_OUTPUT_SIZE_MB = int(os.getenv('OFFICE_MAX_OUTPUT_SIZE_MB', '100'))
+LIBREOFFICE_PATH = os.getenv('LIBREOFFICE_PATH', 'soffice')
+for setting_name in (
+    'MAX_IMAGE_UPLOAD_SIZE_MB',
+    'MAX_OFFICE_UPLOAD_SIZE_MB',
+    'MAX_IMAGE_DIMENSION',
+    'MAX_IMAGE_PIXELS',
+    'IMAGE_THUMBNAIL_SIZE',
+    'OFFICE_CONVERSION_TIMEOUT_SECONDS',
+    'OFFICE_MAX_OUTPUT_SIZE_MB',
+):
+    if globals()[setting_name] < 1:
+        raise ValueError(f'{setting_name} must be a positive integer.')
 STORAGES = {
     'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
     'staticfiles': {

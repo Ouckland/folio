@@ -16,7 +16,7 @@
     </nav>
     <div class="document-edit-card">
         <p class="eyebrow">{% if mode == 'rename' %}Document details{% else %}Update file{% endif %}</p>
-        <h1>{% if mode == 'rename' %}Rename document{% else %}Replace PDF{% endif %}</h1>
+        <h1>{% if mode == 'rename' %}Rename document{% else %}Replace document file{% endif %}</h1>
         <p class="muted-copy">{{ document.title }}{% if mode == 'replace' %} · {{ document.original_filename }}{% endif %}</p>
         {% if mode == 'rename' %}
             <form method="post" class="document-edit-form">
@@ -26,9 +26,9 @@
             {% csrf_token %}
             {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
             {{ form.as_p }}
-            {% if mode == 'replace' %}<p class="field-hint">PDF files only · Up to {{ max_upload_mb }} MB. The existing PDF is kept if validation fails.</p>{% endif %}
+            {% if mode == 'replace' %}<p class="field-hint">PDF, PNG, JPG, JPEG, WEBP, DOCX, or PPTX · Up to {{ max_upload_mb }} MB. The current file is preserved if validation fails; replacement marks existing references for review.</p>{% endif %}
             <div class="edit-actions">
-                <button class="primary-button" type="submit">{% if mode == 'rename' %}Save title{% else %}Replace PDF{% endif %}</button>
+                <button class="primary-button" type="submit">{% if mode == 'rename' %}Save title{% else %}Replace file{% endif %}</button>
                 <a class="quiet-button" href="{% url 'documents:library' library_id=library.pk %}">Cancel</a>
             </div>
         </form>

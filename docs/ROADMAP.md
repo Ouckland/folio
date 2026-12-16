@@ -196,6 +196,24 @@ Build directly on the Phase 4A reference foundation. Connections are user-author
 
 ---
 
+## Phase 4F — Page-Level Canvas and Multi-Format Documents
+
+**Objective:** Let users place selected PDF pages on the canvas and create manual relationships between those page objects, then extend the same document/reference architecture to images and Office formats.
+
+### Staged delivery
+- **Stage 1 — PDF page cards and direct canvas linking:** Complete. Select one or more pages from the reader, add persistent page-reference cards idempotently, connect selected cards through the existing `CanvasConnection` API, and resolve connection endpoints to page cards with document-card fallback. Preserve document positions and keep Knowledge Map data backed by the existing reference/connection records.
+- **Stage 2 — Images:** Complete in code and covered by focused automated tests. Support PNG, JPG, JPEG, and WEBP uploads, protected originals and generated thumbnails, image-level and normalized region references, canvas cards, resizing, and relationships through the shared reference/connection system.
+- **Stage 3 — DOCX/PPTX:** Complete in code and covered by automated conversion-pipeline tests. Originals are preserved; Office uploads are queued for revision-bound PDF preview generation by the `process_office_documents` management command. Deployment requires LibreOffice and a scheduled command. Actual LibreOffice conversion is not verified in the current development environment because LibreOffice is unavailable.
+
+### Completion criteria
+- Each stage is implemented and tested before the next begins.
+- Existing PDF references, connections, permissions, and saved canvas layouts remain intact.
+- Page-card creation is idempotent and deleting a card does not delete its reference or relationships.
+
+**Status:** All three stages are implemented. Stage 1 has authenticated desktop/mobile browser verification. Stages 2–3 have automated integration coverage; real Office conversion and authenticated Stage 2–3 browser checks remain deployment/environment validation items, recorded in `docs/IMPLEMENTATION.md`.
+
+---
+
 ## Phase 5 — Product Polish and Extended Canvas Tools
 
 **Objective:** Refine Folio's knowledge workspace and add carefully scoped canvas tools after the reference-connection foundation is verified.
@@ -242,6 +260,7 @@ These can be reconsidered after the core product is working.
 | Phase 4C — Visual Knowledge Connections | Implemented |
 | Phase 4D — Knowledge Exploration | In progress |
 | Phase 4E — AI Intelligence | Not started |
+| Phase 4F — Page-Level Canvas and Multi-Format Documents | Stages 1–3 implemented; Stage 1 browser-verified; Stages 2–3 automated-tested, with host/browser verification outstanding |
 | Phase 5 — Product Polish and Extended Canvas Tools | Not started |
 
 **Current focus:** Complete and verify Phase 4D knowledge exploration. Relationships remain user-created; AI-generated relationships are not part of this phase.

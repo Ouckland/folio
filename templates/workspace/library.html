@@ -13,6 +13,7 @@
 <section class="workspace-app"
          data-workspace
          data-state-url="{% url 'workspace:state' pk=library.pk %}"
+         data-connection-create-url="{% url 'workspace:connection-create' pk=library.pk %}"
          data-library-id="{{ library.pk }}"
          aria-label="Spatial workspace for {{ library.name }}">
     <header class="workspace-toolbar">
@@ -58,7 +59,7 @@
             <div class="konva-host" data-konva-stage tabindex="0"
                  role="application" aria-label="Spatial document canvas. Drag empty space to pan and use the mouse wheel to zoom."></div>
             <svg class="canvas-connections" data-canvas-connections
-                 role="group" aria-label="Knowledge connections between project documents">
+                 role="group" aria-label="Knowledge connections between project references">
                 <defs>
                     <marker id="canvas-connection-arrow" markerWidth="9" markerHeight="9"
                             refX="8" refY="4.5" orient="auto" markerUnits="strokeWidth">
@@ -92,10 +93,47 @@
             <div class="selection-rail" data-selection-rail hidden aria-live="polite">
                 <span><b data-selection-count>0</b> selected</span>
                 <button type="button" data-clear-selection title="Clear selection">Clear</button>
-                <button type="button" data-delete-selection title="Delete selected documents">
+                <button type="button" data-connect-selection hidden>Connect references</button>
+                <button type="button" data-delete-selection title="Delete documents or remove page cards">
                     {% include "components/icon.html" with name="trash" size=15 %} Delete selected
                 </button>
             </div>
+
+            <dialog class="workspace-connection-dialog" data-canvas-connection-dialog
+                    aria-labelledby="canvas-connection-heading">
+                <form data-canvas-connection-form>
+                    <div class="workspace-connection-dialog-heading">
+                        <p class="inspector-kicker">CANVAS / RELATIONSHIP</p>
+                        <h2 id="canvas-connection-heading">Connect page references</h2>
+                        <p>These links use the same project relationships shown in the Knowledge Map.</p>
+                    </div>
+                    <div class="workspace-connection-endpoints">
+                        <p><span>Source</span><strong data-canvas-source-title></strong></p>
+                        <button type="button" data-swap-connection-ends aria-label="Swap source and target">Swap</button>
+                        <p><span>Target</span><strong data-canvas-target-title></strong></p>
+                    </div>
+                    <label for="canvas-connection-type">Relationship
+                        <select id="canvas-connection-type" data-canvas-connection-type required>
+                            {% for value, label in connection_types %}
+                                <option value="{{ value }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <label for="canvas-connection-label">Title <span>(optional)</span>
+                        <input id="canvas-connection-label" type="text" maxlength="255"
+                               data-canvas-connection-label>
+                    </label>
+                    <label for="canvas-connection-explanation">Explanation <span>(optional)</span>
+                        <textarea id="canvas-connection-explanation" maxlength="5000" rows="3"
+                                  data-canvas-connection-explanation></textarea>
+                    </label>
+                    <p class="workspace-connection-error" data-canvas-connection-error role="alert" hidden></p>
+                    <div class="workspace-connection-actions">
+                        <button type="button" data-cancel-canvas-connection>Cancel</button>
+                        <button type="submit">Save connection</button>
+                    </div>
+                </form>
+            </dialog>
 
             <div class="canvas-empty-state" data-canvas-empty {% if canvas_items %}hidden{% endif %}>
                 <span class="empty-coordinate">CANVAS / 001</span>
@@ -111,11 +149,11 @@
                     {% include "components/icon.html" with name="close" %}
                 </button>
                 <div data-inspector-document-content>
-                    <p class="inspector-kicker">DOCUMENT / <span data-inspector-index>001</span></p>
+                    <p class="inspector-kicker"><span data-inspector-kind>DOCUMENT</span> / <span data-inspector-index>001</span></p>
                     <h2 data-inspector-title></h2>
                     <p class="inspector-filename" data-inspector-filename></p>
                     <div class="inspector-metadata">
-                        <span><b data-inspector-pages>—</b> pages</span>
+                        <span><b data-inspector-pages>—</b> <span data-inspector-page-label>pages</span></span>
                         <span data-inspector-size></span>
                         <span data-inspector-date></span>
                     </div>

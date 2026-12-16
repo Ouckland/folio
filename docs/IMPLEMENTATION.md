@@ -355,5 +355,50 @@ Status: Pending
 - [x] Run workspace tests and JavaScript syntax validation.
 - [x] Run the complete project test suite (73 tests), Django system checks, and migration checks.
 - [ ] Verify the Knowledge Map in desktop and mobile browsers in both themes, including filtering, focus/reset, and reference/document navigation.
-- Browser verification is currently blocked because the available integrated browser is signed out and no authenticated test account is available in that browser session.
+- Targeted Knowledge Map checks were completed during Phase 4F Stage 1 verification; the broader theme, filtering, focus/reset, and reference/document navigation matrix remains outstanding.
 - No new dependencies or environment variables are required.
+
+## Phase 4F — Page-Level Canvas and Multi-Format Documents
+
+### Stage 1 — PDF page cards and direct canvas linking
+- [x] Add persistent page-reference canvas items with a reference foreign key, uniqueness/type constraints, and ownership checks.
+- [x] Allow selecting one or more PDF pages in the reader and adding them to the canvas without duplicating current-revision references or cards.
+- [x] Render page-specific PDF previews and persist page-card positions without changing existing document positions.
+- [x] Support direct connections between two selected page cards using the existing `CanvasConnection` API.
+- [x] Resolve connection endpoints to represented page cards, with containing-document cards as fallback; keep new links visible in the Knowledge Map.
+- [x] Ensure removing a page card preserves its reference and relationships.
+- [x] Run the complete test suite (81 tests), Django system check, migration check, Python syntax checks, and JavaScript syntax checks.
+- [x] Verify page selection and direct linking in authenticated desktop/mobile browsers and both themes; confirm no mobile horizontal overflow.
+
+#### Authenticated browser verification — 2026-12-16
+- Used the normal email-code sign-in flow with temporary QA accounts and synthetic PDFs; no authentication or production permissions were changed.
+- On desktop, added one page and multiple pages, repeated the same selection without duplicates, refreshed to confirm cards/positions persisted, and created directional and symmetric relationships. Opposite-direction `explains` links retained directionality; `related_to` rendered symmetrically; a duplicate symmetric link returned the expected 409 without adding a connection.
+- Moved a connected card and confirmed its SVG connectors followed it and its position persisted after refresh. Opened a page card at its exact PDF page. Removing a card preserved its reference and relationships, which remained visible in the Knowledge Map.
+- Replaced the four-page source with a two-page PDF. All four saved references were marked stale; opening the old page-4 reference clamped to page 2 with a stale-reference notice, and the Knowledge Map retained the references and relationships.
+- At 390×844, added page 4 idempotently and verified a page-card relationship. Testing exposed a mobile selection defect: the details sheet obscured other cards, and closing it cleared the first selection. Fixed the close action to preserve selection and enabled touch selection of up to two reference cards; re-tested selecting page 4, closing details, selecting page 2, and opening the correct connection dialog in both themes.
+- Confirmed mobile workspace/Knowledge Map had no horizontal overflow. A second authenticated user received 404 for the first user's project, documents, reader, Knowledge Map, and connection detail; method-only endpoints returned 405 for GET. A same-user second project remained empty, and a cross-project page-card creation probe returned 404 without exposing content.
+- Browser audit found no uncaught JavaScript errors or console errors during successful workflows. The only `requestfailed` events during normal canvas loads were PDF.js preview cancellations (`net::ERR_ABORTED`) after the protected PDF endpoint had responded 200; intentional negative probes produced expected 409/404/405 responses. No normal asset or application request returned an error status.
+- Re-ran the complete suite after the mobile fix: 81 tests passed. Django system and migration checks passed; workspace JavaScript syntax validation passed.
+
+### Stage 2 — Image documents
+- [x] Validate PNG, JPG/JPEG, and WEBP uploads by file content, configured byte limit, image dimensions, and total pixel count; generate bounded WEBP thumbnails.
+- [x] Keep originals and thumbnails behind ownership-checked routes; preserve and clean generated files on replacement/deletion.
+- [x] Add whole-image and normalized image-region references, source navigation, canvas cards, resizing, idempotent image-card insertion, and shared reference relationships.
+- [x] Integrate image references into the Knowledge Map and preserve references/connections when removing their canvas cards.
+- [x] Add focused automated coverage for upload, thumbnail, private delivery, region validation, card idempotency, and reference retention.
+
+### Stage 3 — DOCX/PPTX documents
+- [x] Validate DOCX/PPTX ZIP structure and configured file limits; retain the uploaded original and queue preview processing.
+- [x] Add a scheduled management command to convert with isolated headless LibreOffice profiles, enforce time/output limits, validate PDF derivatives, and recover interrupted jobs.
+- [x] Bind derivatives to the source revision, reject stale conversion results, expose protected PDF previews, and retain original downloads.
+- [x] Support page/slide references, reader navigation, canvas cards, relationships, and Knowledge Map labels.
+- [x] Add focused automated coverage for PPTX preview/page-card integration, Office failure reporting, and stale-result rejection.
+- [ ] Verify real DOCX and PPTX conversion on a deployment host with LibreOffice installed and configured. LibreOffice is unavailable in the current development environment.
+
+#### Current automated verification
+- `.\.venv\Scripts\python.exe manage.py test`: 89 tests passed.
+- `manage.py check` and `manage.py makemigrations --check --dry-run` passed; `git diff --check` passed.
+- `node --check` passed for the image reader, Office processing, PDF reader, canvas, and Knowledge Map modules.
+- Pylance syntax checks passed for the new handlers, preview processor, management command, services, views, and tests.
+- No authenticated image/Office browser verification was performed in this environment.
+- LibreOffice is not installed or on PATH, so actual DOCX/PPTX conversion remains to be verified on a host with LibreOffice configured.

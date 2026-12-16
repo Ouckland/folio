@@ -137,6 +137,18 @@ Authenticated project, document, reader, workspace, and account-settings pages s
 
 Konva.js 9.3.18 is loaded from jsDelivr; PDF.js continues to render PDFs separately from the canvas. No additional environment variables are required. The browser needs access to both CDNs.
 
+### Temporary client demo login
+
+For a temporary demo where Google OAuth cannot be used, enable the passcode-only demo sign-in in the local `.env`:
+
+```text
+DEMO_LOGIN_ENABLED=True
+DEMO_LOGIN_EMAIL=the-existing-account-email
+DEMO_LOGIN_PASSCODE=<random secret of at least 24 characters>
+```
+
+The configured email must already belong to a Folio account. The passcode is shared with the client separately; do not commit it or send it in chat. Demo sign-in uses that account's normal permissions, including access to its other projects and the ability to change or delete data. Disable it after the demo. Do not expose the development server publicly with `DJANGO_DEBUG=True`.
+
 ### Phase 4A — Page and passage references
 
 In the PDF reader, save a reference to the current page or select text to save a passage reference. Each reference keeps its document page, optional label, excerpt, and available text-layer offsets and page-relative selection bounds. Saved references are listed in the reader and can be reopened at their original page; passage highlights are restored when the saved location still matches.
@@ -154,6 +166,18 @@ Saved reference relationships appear as selectable, labeled SVG connectors betwe
 ### Phase 4D — Knowledge exploration
 
 Open **Knowledge map** from a project canvas to search and filter manual connections by relationship type and source or target document, and find document titles, reference labels and passages, connection labels, and explanations. The independent map shows project documents and their labeled relationships, with connection details and navigation back to source references. Project statistics summarize references, connections, connected documents, and relationship types. The map can focus on a document or reference and does not change saved canvas positions or camera state. Relationships remain user-created; AI-generated connections are not included.
+
+### Phase 4F — Multi-format source cards
+
+The reader supports PDF pages, PNG/JPG/JPEG/WEBP images, and DOCX/PPTX documents. Image references can point to the whole image or a normalized selected region; image and page/slide reference cards can be moved, resized where applicable, and connected on the canvas. Adding an image or the same page/slide again reuses its existing card. Removing a card preserves its reference and relationships.
+
+DOCX/PPTX originals are preserved. Their navigable previews are revision-bound PDFs generated asynchronously with LibreOffice. Install LibreOffice on the host and configure `LIBREOFFICE_PATH` to its executable, then schedule this command (for example, once per minute):
+
+```powershell
+.\.venv\Scripts\python.exe manage.py process_office_documents --limit 10
+```
+
+The command recovers interrupted jobs and reports conversion failures in the reader/library. Configure image and Office upload limits, image dimensions, conversion timeout, and preview output size with the corresponding variables in `.env.example`. The development environment used for implementation does not have LibreOffice installed, so real LibreOffice conversion must still be verified on the deployment host before enabling DOCX/PPTX previews for users.
 
 ### Tests
 

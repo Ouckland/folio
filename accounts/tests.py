@@ -90,6 +90,66 @@ class UnifiedAuthenticationPageTests(TestCase):
                 response = self.client.get(reverse(route_name))
                 self.assertContains(response, 'Continue with Google')
 
+    @override_settings(
+        DEMO_LOGIN_ENABLED=True,
+        DEMO_LOGIN_EMAIL='demo@example.com',
+        DEMO_LOGIN_PASSCODE='temporary-demo-code-with-more-than-24-characters',
+    )
+    def test_demo_login_replaces_regular_auth_choices_when_enabled(self):
+        response = self.client.get(reverse('account_login'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="demo_passcode"')
+        self.assertContains(response, 'Open demo workspace')
+        self.assertNotContains(response, 'Continue with Google')
+        self.assertNotContains(response, 'Create Account')
+
+    @override_settings(
+        DEMO_LOGIN_ENABLED=True,
+        DEMO_LOGIN_EMAIL='demo@example.com',
+        DEMO_LOGIN_PASSCODE='temporary-demo-code-with-more-than-24-characters',
+    )
+    def test_demo_login_authenticates_the_configured_user_and_checks_next_url(self):
+        user = get_user_model().objects.create_user('demo@example.com')
+
+        response = self.client.post(
+            reverse('account_demo_login'),
+            {
+                'demo_passcode': 'temporary-demo-code-with-more-than-24-characters',
+                'next': 'https://attacker.example/',
+            },
+        )
+
+        self.assertRedirects(response, reverse('libraries:dashboard'))
+        self.assertEqual(int(self.client.session['_auth_user_id']), user.pk)
+
+    @override_settings(
+        DEMO_LOGIN_ENABLED=True,
+        DEMO_LOGIN_EMAIL='demo@example.com',
+        DEMO_LOGIN_PASSCODE='temporary-demo-code-with-more-than-24-characters',
+    )
+    def test_demo_login_rejects_invalid_passcodes(self):
+        get_user_model().objects.create_user('demo@example.com')
+
+        response = self.client.post(
+            reverse('account_demo_login'),
+            {'demo_passcode': 'wrong-demo-code'},
+            follow=True,
+        )
+
+        self.assertEqual(
+            response.redirect_chain,
+            [(reverse('account_login'), 302)],
+        )
+        self.assertNotIn('_auth_user_id', self.client.session)
+        self.assertContains(response, 'not valid')
+
+    @override_settings(DEMO_LOGIN_ENABLED=False)
+    def test_demo_login_route_is_hidden_when_disabled(self):
+        response = self.client.post(reverse('account_demo_login'))
+
+        self.assertEqual(response.status_code, 404)
+
 
 class ThemePreferenceTests(TestCase):
     def setUp(self):

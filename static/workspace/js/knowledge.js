@@ -37,9 +37,21 @@ if (root) {
         resetFocusButton.hidden = name === 'default';
     };
 
-    const textOfReference = (reference) => (
-        `${reference.display_title} · ${reference.kind === 'page' ? 'page' : 'passage'} ${reference.page_number}`
-    );
+    const textOfReference = (reference) => {
+        if (reference.kind === 'image') {
+            return reference.display_title === reference.location_label
+                ? reference.display_title
+                : `${reference.display_title} · ${reference.location_label}`;
+        }
+        const unit = reference.content_unit_label || 'page';
+        const unitTitle = unit[0].toUpperCase() + unit.slice(1);
+        const defaultTitle = reference.kind === 'page'
+            ? `${unitTitle} · ${unit} ${reference.page_number}`
+            : `${unitTitle} passage · ${unit} ${reference.page_number}`;
+        return reference.display_title === defaultTitle
+            ? reference.display_title
+            : `${reference.display_title} · ${unit} ${reference.page_number}`;
+    };
 
     const showConnection = (connection) => {
         selectedConnectionId = connection.id;
@@ -56,7 +68,7 @@ if (root) {
         [['source', connection.source], ['target', connection.target]].forEach(([side, reference]) => {
             root.querySelector(`[data-detail-${side}-document]`).textContent = reference.document_title;
             root.querySelector(`[data-detail-${side}-reference]`).textContent = textOfReference(reference)
-                + (reference.is_stale ? ' · PDF replaced, check source' : '');
+                + (reference.is_stale ? ' · Source replaced, check reference' : '');
             const excerpt = root.querySelector(`[data-detail-${side}-excerpt]`);
             excerpt.textContent = reference.selected_text || '';
             excerpt.hidden = !reference.selected_text;
@@ -86,7 +98,7 @@ if (root) {
             const item = document.createElement('li');
             const button = document.createElement('button');
             button.type = 'button';
-            button.textContent = `${connection.relationship_type_display} · ${reference.document_title} · p. ${reference.page_number}`;
+            button.textContent = `${connection.relationship_type_display} · ${reference.document_title} · ${textOfReference(reference)}`;
             button.addEventListener('click', () => showConnection(connection));
             item.append(button);
             list.append(item);
@@ -124,8 +136,8 @@ if (root) {
         setPanel('reference');
         root.querySelector('[data-detail-reference-title]').textContent = reference.display_title;
         root.querySelector('[data-detail-reference-meta]').textContent =
-            `${reference.document_title} · page ${reference.page_number}`
-            + (reference.is_stale ? ' · PDF replaced, check source' : '');
+            `${reference.document_title} · ${textOfReference(reference)}`
+            + (reference.is_stale ? ' · Source replaced, check reference' : '');
         const excerpt = root.querySelector('[data-detail-reference-excerpt]');
         excerpt.textContent = reference.selected_text || '';
         excerpt.hidden = !reference.selected_text;

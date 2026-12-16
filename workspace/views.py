@@ -16,7 +16,11 @@ from documents.models import Document, DocumentReference
 from libraries.models import Library
 
 from .models import CanvasConnection, CanvasItem, WorkspaceState
-from .services import ensure_document_canvas_items
+from .services import (
+    ensure_document_canvas_items,
+    ensure_image_reference_canvas_item,
+    ensure_page_reference_canvas_item,
+)
 
 
 MAX_POSITION = 1_000_000
@@ -24,18 +28,52 @@ MAX_CANVAS_ITEMS = 1000
 MAX_STATE_PAYLOAD_SIZE = 256 * 1024
 MAX_CONNECTION_PAYLOAD_SIZE = 16 * 1024
 MAX_CONNECTION_EXPLANATION_LENGTH = 5000
+MAX_PAGE_CARD_PAYLOAD_SIZE = 16 * 1024
+MAX_PAGE_CARDS_PER_REQUEST = 100
 
 
 def _item_payload(item):
-    document = item.document
+    reference = (
+        item.reference
+        if item.object_type in {
+            CanvasItem.ObjectType.PAGE_REFERENCE,
+            CanvasItem.ObjectType.IMAGE_REFERENCE,
+        }
+        else None
+    )
+    document = reference.document if reference else item.document
     route_args = {'library_id': item.library_id, 'document_id': document.pk}
+    reader_route = (
+        reverse(
+            'documents:reference-reader',
+            kwargs={**route_args, 'reference_id': reference.pk},
+        )
+        if reference
+        else reverse('documents:reader', kwargs=route_args)
+    )
+    delete_url = (
+        reverse(
+            'workspace:page-card-detail',
+            kwargs={'pk': item.library_id, 'item_id': item.pk},
+        )
+        if reference
+        else reverse('documents:delete', kwargs=route_args)
+    )
     return {
         'id': item.pk,
         'object_type': item.object_type,
+        'reference_id': reference.pk if reference else None,
+        'page_number': reference.page_number if reference else None,
+        'location_label': reference.location_label if reference else '',
+        'is_stale': reference.is_stale if reference else False,
         'document_id': document.pk,
-        'title': document.title,
+        'document_type': document.document_type,
+        'document_title': document.title,
+        'title': reference.display_title if reference else document.title,
         'filename': document.original_filename,
         'page_count': document.page_count,
+        'processing_status': document.processing_status,
+        'preview_ready': document.preview_ready,
         'file_size': document.file_size,
         'created_at': document.created_at.isoformat(),
         'position_x': item.position_x,
@@ -44,13 +82,17 @@ def _item_payload(item):
         'height': item.height,
         'z_index': item.z_index,
         'file_url': reverse('documents:file', kwargs=route_args),
-        'reader_url': reverse('documents:reader', kwargs=route_args),
+        'thumbnail_url': reverse('documents:thumbnail', kwargs=route_args),
+        'reader_url': reader_route,
         'manage_url': reverse(
             'documents:library',
             kwargs={'library_id': item.library_id},
         ),
-        'rename_url': reverse('documents:rename', kwargs=route_args),
-        'delete_url': reverse('documents:delete', kwargs=route_args),
+        'rename_url': (
+            reverse('documents:rename', kwargs=route_args) if not reference else ''
+        ),
+        'delete_url': delete_url,
+        'delete_method': 'DELETE' if reference else 'POST',
     }
 
 
@@ -59,10 +101,24 @@ def _item_payload(item):
 def library_workspace(request, pk):
     library = get_object_or_404(Library, pk=pk, owner=request.user)
     documents = list(library.documents.all())
-    items = ensure_document_canvas_items(library, documents)
+    document_items = ensure_document_canvas_items(library, documents)
+    reference_items = list(
+        CanvasItem.objects.filter(
+            library=library,
+            object_type__in=[
+                CanvasItem.ObjectType.PAGE_REFERENCE,
+                CanvasItem.ObjectType.IMAGE_REFERENCE,
+            ],
+            reference__document__library=library,
+        ).select_related('reference__document')
+    )
+    items = document_items + reference_items
     workspace_state, _ = WorkspaceState.objects.get_or_create(library=library)
     item_id_by_document_id = {
         item.document_id: item.pk for item in items if item.document_id
+    }
+    item_id_by_reference_id = {
+        item.reference_id: item.pk for item in reference_items
     }
     canvas_items = [
         _item_payload(item)
@@ -78,11 +134,13 @@ def library_workspace(request, pk):
         'source_reference__document',
         'target_reference__document',
     ).order_by('pk'):
-        source_item_id = item_id_by_document_id.get(
-            connection.source_reference.document_id
+        source_item_id = item_id_by_reference_id.get(
+            connection.source_reference_id,
+            item_id_by_document_id.get(connection.source_reference.document_id),
         )
-        target_item_id = item_id_by_document_id.get(
-            connection.target_reference.document_id
+        target_item_id = item_id_by_reference_id.get(
+            connection.target_reference_id,
+            item_id_by_document_id.get(connection.target_reference.document_id),
         )
         if source_item_id is None or target_item_id is None:
             continue
@@ -99,6 +157,7 @@ def library_workspace(request, pk):
             'canvas_connections': canvas_connections,
             'workspace_state': workspace_state,
             'document_count': len(documents),
+            'connection_types': CanvasConnection.RelationshipType.choices,
         },
     )
 
@@ -113,6 +172,243 @@ def _is_finite_number(value):
 
 def _validate_position(value):
     return _is_finite_number(value) and abs(value) <= MAX_POSITION
+
+
+@login_required
+@require_POST
+def create_page_cards(request, pk):
+    library = get_object_or_404(Library, pk=pk, owner=request.user)
+    if request.content_type != 'application/json':
+        return JsonResponse(
+            {'error': 'Expected an application/json request.'},
+            status=415,
+        )
+    if len(request.body) > MAX_PAGE_CARD_PAYLOAD_SIZE:
+        return JsonResponse({'error': 'Page selection is too large.'}, status=413)
+    try:
+        payload = json.loads(request.body)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse({'error': 'Invalid JSON payload.'}, status=400)
+    if (
+        not isinstance(payload, dict)
+        or set(payload) != {'document_id', 'document_revision', 'page_numbers'}
+        or not isinstance(payload.get('document_id'), int)
+        or isinstance(payload.get('document_id'), bool)
+        or not isinstance(payload.get('document_revision'), int)
+        or isinstance(payload.get('document_revision'), bool)
+        or payload['document_revision'] < 1
+    ):
+        return JsonResponse({'error': 'Invalid page selection.'}, status=400)
+
+    page_numbers = payload.get('page_numbers')
+    if (
+        not isinstance(page_numbers, list)
+        or not page_numbers
+        or len(page_numbers) > MAX_PAGE_CARDS_PER_REQUEST
+        or any(
+            not isinstance(page_number, int)
+            or isinstance(page_number, bool)
+            or page_number < 1
+            for page_number in page_numbers
+        )
+        or len(set(page_numbers)) != len(page_numbers)
+    ):
+        return JsonResponse(
+            {'error': 'Choose up to 100 distinct valid PDF pages.'},
+            status=400,
+        )
+
+    with transaction.atomic():
+        library = Library.objects.select_for_update().get(pk=library.pk)
+        document = get_object_or_404(
+            Document.objects.select_for_update(),
+            pk=payload['document_id'],
+            library=library,
+        )
+        if document.file_revision != payload['document_revision']:
+            return JsonResponse(
+                {'error': 'This document changed while it was open. Reload it before adding pages or slides.'},
+                status=409,
+            )
+        if document.document_type == Document.Type.IMAGE:
+            return JsonResponse({'error': 'Images do not have pages or slides.'}, status=400)
+        if not document.preview_ready:
+            return JsonResponse(
+                {'error': 'The document preview is not ready yet.'},
+                status=409,
+            )
+        if not document.page_count or any(
+            page_number > document.page_count for page_number in page_numbers
+        ):
+            return JsonResponse(
+                {'error': 'Choose pages or slides that exist in this document.'},
+                status=400,
+            )
+
+        document_item_exists = CanvasItem.objects.filter(
+            library=library,
+            document=document,
+            object_type=CanvasItem.ObjectType.DOCUMENT,
+        ).exists()
+        existing_references = {}
+        for reference in DocumentReference.objects.filter(
+            document=document,
+            kind=DocumentReference.Kind.PAGE,
+            document_revision=document.file_revision,
+            page_number__in=page_numbers,
+        ).order_by('pk'):
+            existing_references.setdefault(reference.page_number, reference)
+        existing_card_reference_ids = set(
+            CanvasItem.objects.filter(
+                library=library,
+                reference_id__in=[
+                    reference.pk for reference in existing_references.values()
+                ],
+            ).values_list('reference_id', flat=True)
+        )
+        new_cards_needed = sum(
+            1
+            for page_number in page_numbers
+            if (
+                page_number not in existing_references
+                or existing_references[page_number].pk
+                not in existing_card_reference_ids
+            )
+        )
+        current_item_count = CanvasItem.objects.filter(library=library).count()
+        additional_document_item = 0 if document_item_exists else 1
+        if current_item_count + additional_document_item + new_cards_needed > MAX_CANVAS_ITEMS:
+            return JsonResponse(
+                {'error': 'This workspace has reached its canvas item limit.'},
+                status=409,
+            )
+
+        if not document_item_exists:
+            ensure_document_canvas_items(library, [document])
+
+        items = []
+        created_count = 0
+        for page_number in page_numbers:
+            _, item, created = ensure_page_reference_canvas_item(
+                library,
+                document,
+                page_number,
+                request.user,
+            )
+            items.append(item)
+            created_count += int(created)
+
+    item_payloads = [
+        _item_payload(item)
+        for item in CanvasItem.objects.filter(
+            pk__in=[item.pk for item in items],
+        ).select_related('document', 'reference__document').order_by('z_index')
+    ]
+    return JsonResponse(
+        {'items': item_payloads, 'created_count': created_count},
+        status=201 if created_count else 200,
+    )
+
+
+@login_required
+@require_POST
+def create_image_card(request, pk):
+    library = get_object_or_404(Library, pk=pk, owner=request.user)
+    if request.content_type != 'application/json':
+        return JsonResponse({'error': 'Expected an application/json request.'}, status=415)
+    if len(request.body) > MAX_PAGE_CARD_PAYLOAD_SIZE:
+        return JsonResponse({'error': 'Image card details are too large.'}, status=413)
+    try:
+        payload = json.loads(request.body)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse({'error': 'Invalid JSON payload.'}, status=400)
+    if (
+        not isinstance(payload, dict)
+        or set(payload) != {'document_id', 'document_revision'}
+        or not isinstance(payload.get('document_id'), int)
+        or isinstance(payload.get('document_id'), bool)
+        or not isinstance(payload.get('document_revision'), int)
+        or isinstance(payload.get('document_revision'), bool)
+        or payload['document_revision'] < 1
+    ):
+        return JsonResponse({'error': 'Invalid image selection.'}, status=400)
+
+    with transaction.atomic():
+        library = Library.objects.select_for_update().get(pk=library.pk)
+        document = get_object_or_404(
+            Document.objects.select_for_update(),
+            pk=payload['document_id'],
+            library=library,
+            document_type=Document.Type.IMAGE,
+        )
+        if document.file_revision != payload['document_revision']:
+            return JsonResponse(
+                {'error': 'This image changed while it was open. Reload it before adding it.'},
+                status=409,
+            )
+        if not document.preview_ready:
+            return JsonResponse({'error': 'The image preview is not ready yet.'}, status=409)
+        existing_reference = DocumentReference.objects.filter(
+            document=document,
+            kind=DocumentReference.Kind.IMAGE,
+            document_revision=document.file_revision,
+            position={},
+        ).first()
+        existing_item = (
+            existing_reference.canvas_items.filter(
+                library=library,
+                object_type=CanvasItem.ObjectType.IMAGE_REFERENCE,
+            ).first()
+            if existing_reference
+            else None
+        )
+        document_item_exists = CanvasItem.objects.filter(
+            library=library,
+            document=document,
+            object_type=CanvasItem.ObjectType.DOCUMENT,
+        ).exists()
+        current_item_count = CanvasItem.objects.filter(library=library).count()
+        if current_item_count + int(not document_item_exists) + int(existing_item is None) > MAX_CANVAS_ITEMS:
+            return JsonResponse(
+                {'error': 'This workspace has reached its canvas item limit.'},
+                status=409,
+            )
+        if existing_item:
+            item = existing_item
+            created = False
+        else:
+            ensure_document_canvas_items(library, [document])
+            _, item, created = ensure_image_reference_canvas_item(
+                library,
+                document,
+                request.user,
+            )
+
+    item = CanvasItem.objects.select_related(
+        'document',
+        'reference__document',
+    ).get(pk=item.pk)
+    return JsonResponse(
+        {'items': [_item_payload(item)], 'created_count': int(created)},
+        status=201 if created else 200,
+    )
+
+
+@login_required
+@require_http_methods(['DELETE'])
+def page_card_detail(request, pk, item_id):
+    library = get_object_or_404(Library, pk=pk, owner=request.user)
+    item = get_object_or_404(
+        CanvasItem,
+        pk=item_id,
+        library=library,
+        object_type__in=[
+            CanvasItem.ObjectType.PAGE_REFERENCE,
+            CanvasItem.ObjectType.IMAGE_REFERENCE,
+        ],
+    )
+    item.delete()
+    return JsonResponse({'deleted': True})
 
 
 def _reference_payload(reference, embedded=False):
@@ -132,7 +428,10 @@ def _reference_payload(reference, embedded=False):
         'display_title': reference.display_title,
         'document_id': reference.document_id,
         'document_title': reference.document.title,
+        'document_type': reference.document.document_type,
+        'content_unit_label': reference.document.content_unit_label,
         'page_number': reference.page_number,
+        'location_label': reference.location_label,
         'selected_text': reference.selected_text,
         'is_stale': reference.is_stale,
         'url': reader_url,
@@ -500,9 +799,12 @@ def save_workspace_state(request, pk):
     item_ids = []
     validated_updates = []
     for submitted in submitted_items:
+        allowed_update_keys = {'id', 'x', 'y', 'z_index', 'width', 'height'}
         if (
             not isinstance(submitted, dict)
-            or set(submitted) != {'id', 'x', 'y', 'z_index'}
+            or set(submitted) - allowed_update_keys
+            or not {'id', 'x', 'y', 'z_index'}.issubset(submitted)
+            or ('width' in submitted) != ('height' in submitted)
             or not isinstance(submitted.get('id'), int)
             or isinstance(submitted.get('id'), bool)
             or not _validate_position(submitted.get('x'))
@@ -510,6 +812,17 @@ def save_workspace_state(request, pk):
             or not isinstance(submitted.get('z_index'), int)
             or isinstance(submitted.get('z_index'), bool)
             or not 0 <= submitted['z_index'] <= MAX_CANVAS_ITEMS * 10
+            or (
+                'width' in submitted
+                and (
+                    not isinstance(submitted.get('width'), int)
+                    or isinstance(submitted.get('width'), bool)
+                    or not 120 <= submitted['width'] <= 1200
+                    or not isinstance(submitted.get('height'), int)
+                    or isinstance(submitted.get('height'), bool)
+                    or not 120 <= submitted['height'] <= 1200
+                )
+            )
         ):
             return JsonResponse({'error': 'Invalid canvas item update.'}, status=400)
         item_ids.append(submitted['id'])
@@ -522,9 +835,23 @@ def save_workspace_state(request, pk):
         item.pk: item
         for item in CanvasItem.objects.filter(
             library=library,
-            object_type=CanvasItem.ObjectType.DOCUMENT,
-            document__library=library,
             pk__in=item_ids,
+        ).filter(
+            Q(
+                object_type=CanvasItem.ObjectType.DOCUMENT,
+                document__library=library,
+                reference__isnull=True,
+            )
+            | Q(
+                object_type=CanvasItem.ObjectType.PAGE_REFERENCE,
+                document__isnull=True,
+                reference__document__library=library,
+            )
+            | Q(
+                object_type=CanvasItem.ObjectType.IMAGE_REFERENCE,
+                document__isnull=True,
+                reference__document__library=library,
+            )
         )
     }
     if len(items_by_id) != len(item_ids):
@@ -548,11 +875,14 @@ def save_workspace_state(request, pk):
             item.position_x = submitted['x']
             item.position_y = submitted['y']
             item.z_index = submitted['z_index']
+            if 'width' in submitted:
+                item.width = submitted['width']
+                item.height = submitted['height']
             updates.append(item)
         if updates:
             CanvasItem.objects.bulk_update(
                 updates,
-                ['position_x', 'position_y', 'z_index'],
+                ['position_x', 'position_y', 'width', 'height', 'z_index'],
             )
 
     return JsonResponse({'saved': True, 'updated_items': len(validated_updates)})

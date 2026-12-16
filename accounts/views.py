@@ -1,9 +1,16 @@
+import hmac
 import json
 
 from allauth.account.views import LoginView, SignupView
 from allauth.socialaccount.adapter import get_adapter
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
+from django.shortcuts import redirect
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 
@@ -34,6 +41,7 @@ class UnifiedAuthContextMixin:
             app.client_id and app.secret
             for app in get_adapter(self.request).list_apps(self.request, provider='google')
         )
+        context['demo_login_enabled'] = settings.DEMO_LOGIN_ENABLED
         return context
 
 
@@ -47,6 +55,32 @@ class UnifiedSignupView(UnifiedAuthContextMixin, SignupView):
 
 login_view = UnifiedLoginView.as_view()
 signup_view = UnifiedSignupView.as_view()
+
+
+@require_POST
+def demo_login_view(request):
+    if not settings.DEMO_LOGIN_ENABLED:
+        raise Http404
+
+    passcode = request.POST.get('demo_passcode', '').encode('utf-8')
+    expected_passcode = settings.DEMO_LOGIN_PASSCODE.encode('utf-8')
+    user = get_user_model().objects.filter(
+        email__iexact=settings.DEMO_LOGIN_EMAIL,
+        is_active=True,
+    ).first()
+    if user and hmac.compare_digest(passcode, expected_passcode):
+        login(request, user, backend='django.contrib.auth.backends.ModelBackend')
+        next_url = request.POST.get('next', '')
+        if next_url and url_has_allowed_host_and_scheme(
+            next_url,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            return redirect(next_url)
+        return redirect(settings.LOGIN_REDIRECT_URL)
+
+    messages.error(request, 'That demo access code is not valid.')
+    return redirect(reverse('account_login'))
 
 
 @login_required

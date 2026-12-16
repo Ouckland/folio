@@ -13,10 +13,18 @@ class CanvasItem(models.Model):
         NOTE = 'note', 'Note'
         COLLECTION = 'collection', 'Collection'
         PAGE_REFERENCE = 'page_reference', 'Page reference'
+        IMAGE_REFERENCE = 'image_reference', 'Image reference'
 
     library = models.ForeignKey(Library, on_delete=models.CASCADE, related_name='canvas_items')
     document = models.ForeignKey(
         Document,
+        on_delete=models.CASCADE,
+        related_name='canvas_items',
+        null=True,
+        blank=True,
+    )
+    reference = models.ForeignKey(
+        DocumentReference,
         on_delete=models.CASCADE,
         related_name='canvas_items',
         null=True,
@@ -38,14 +46,60 @@ class CanvasItem(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=['library', 'document'], name='unique_document_canvas_item'),
+            models.UniqueConstraint(fields=['library', 'reference'], name='unique_reference_canvas_item'),
             models.CheckConstraint(
                 condition=(
-                    Q(object_type='document', document__isnull=False)
-                    | (~Q(object_type='document') & Q(document__isnull=True))
+                    Q(
+                        object_type='document',
+                        document__isnull=False,
+                        reference__isnull=True,
+                    )
+                    | Q(
+                        object_type='page_reference',
+                        document__isnull=True,
+                        reference__isnull=False,
+                    )
+                    | Q(
+                        object_type='image_reference',
+                        document__isnull=True,
+                        reference__isnull=False,
+                    )
+                    | Q(
+                        object_type__in=['note', 'collection'],
+                        document__isnull=True,
+                        reference__isnull=True,
+                    )
                 ),
-                name='canvas_item_document_matches_type',
+                name='canvas_item_target_matches_type',
             ),
         ]
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        if self.object_type == self.ObjectType.DOCUMENT:
+            if not self.document_id or self.reference_id:
+                errors['document'] = 'Document canvas items require a document only.'
+            elif self.document.library_id != self.library_id:
+                errors['library'] = 'The document must belong to this library.'
+        elif self.object_type == self.ObjectType.PAGE_REFERENCE:
+            if not self.reference_id or self.document_id:
+                errors['reference'] = 'Page-reference canvas items require a reference only.'
+            elif self.reference.kind != DocumentReference.Kind.PAGE:
+                errors['reference'] = 'Only page references can be added as canvas items.'
+            elif self.reference.document.library_id != self.library_id:
+                errors['library'] = 'The reference must belong to this library.'
+        elif self.object_type == self.ObjectType.IMAGE_REFERENCE:
+            if not self.reference_id or self.document_id:
+                errors['reference'] = 'Image-reference canvas items require a reference only.'
+            elif self.reference.kind != DocumentReference.Kind.IMAGE:
+                errors['reference'] = 'Only image references can be added as image cards.'
+            elif self.reference.document.library_id != self.library_id:
+                errors['library'] = 'The reference must belong to this library.'
+        elif self.document_id or self.reference_id:
+            errors['object_type'] = 'This canvas item type cannot target a document or reference.'
+        if errors:
+            raise ValidationError(errors)
 
 
 class WorkspaceState(models.Model):

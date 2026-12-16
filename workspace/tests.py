@@ -63,12 +63,214 @@ class WorkspaceTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, 'workspace/library.html')
         self.assertContains(response, 'data-workspace')
+        self.assertContains(response, 'data-connect-selection')
+        self.assertContains(response, 'data-canvas-connection-form')
         self.assertContains(response, 'Research paper')
         self.assertTrue(CanvasItem.objects.filter(
             library=self.library,
             document=self.document,
         ).exists())
         self.assertTrue(WorkspaceState.objects.filter(library=self.library).exists())
+
+    def test_page_cards_create_and_reuse_current_revision_page_references(self):
+        create_url = reverse(
+            'workspace:page-card-create',
+            kwargs={'pk': self.library.pk},
+        )
+        existing_reference = self.create_reference()
+        first = self.client.post(
+            create_url,
+            data=json.dumps({
+                'document_id': self.document.pk,
+                'document_revision': self.document.file_revision,
+                'page_numbers': [1, 3],
+            }),
+            content_type='application/json',
+        )
+
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(first.json()['created_count'], 2)
+        self.assertEqual(len(first.json()['items']), 2)
+        page_one = next(
+            item for item in first.json()['items'] if item['page_number'] == 1
+        )
+        self.assertEqual(page_one['reference_id'], existing_reference.pk)
+        self.assertEqual(page_one['object_type'], CanvasItem.ObjectType.PAGE_REFERENCE)
+        self.assertEqual(page_one['document_id'], self.document.pk)
+        self.assertIn('/references/', page_one['reader_url'])
+
+        repeated = self.client.post(
+            create_url,
+            data=json.dumps({
+                'document_id': self.document.pk,
+                'document_revision': self.document.file_revision,
+                'page_numbers': [1, 3],
+            }),
+            content_type='application/json',
+        )
+
+        self.assertEqual(repeated.status_code, 200)
+        self.assertEqual(repeated.json()['created_count'], 0)
+        self.assertEqual(
+            [item['id'] for item in repeated.json()['items']],
+            [item['id'] for item in first.json()['items']],
+        )
+        self.assertEqual(
+            DocumentReference.objects.filter(document=self.document).count(),
+            2,
+        )
+        self.assertEqual(
+            CanvasItem.objects.filter(
+                library=self.library,
+                object_type=CanvasItem.ObjectType.PAGE_REFERENCE,
+            ).count(),
+            2,
+        )
+
+    def test_page_card_creation_validates_pages_and_library_ownership(self):
+        create_url = reverse(
+            'workspace:page-card-create',
+            kwargs={'pk': self.library.pk},
+        )
+        opened_revision = self.document.file_revision
+        self.document.file_revision += 1
+        self.document.save(update_fields=['file_revision'])
+        stale_revision = self.client.post(
+            create_url,
+            data=json.dumps({
+                'document_id': self.document.pk,
+                'document_revision': opened_revision,
+                'page_numbers': [1],
+            }),
+            content_type='application/json',
+        )
+        invalid_page = self.client.post(
+            create_url,
+            data=json.dumps({
+                'document_id': self.document.pk,
+                'document_revision': self.document.file_revision,
+                'page_numbers': [5],
+            }),
+            content_type='application/json',
+        )
+        duplicate_pages = self.client.post(
+            create_url,
+            data=json.dumps({
+                'document_id': self.document.pk,
+                'document_revision': self.document.file_revision,
+                'page_numbers': [2, 2],
+            }),
+            content_type='application/json',
+        )
+
+        self.client.force_login(self.other_user)
+        forbidden = self.client.post(
+            create_url,
+            data=json.dumps({
+                'document_id': self.document.pk,
+                'document_revision': self.document.file_revision,
+                'page_numbers': [1],
+            }),
+            content_type='application/json',
+        )
+
+        self.assertEqual(invalid_page.status_code, 400)
+        self.assertEqual(duplicate_pages.status_code, 400)
+        self.assertEqual(stale_revision.status_code, 409)
+        self.assertEqual(forbidden.status_code, 404)
+        self.assertFalse(DocumentReference.objects.filter(document=self.document).exists())
+        self.assertFalse(CanvasItem.objects.filter(
+            library=self.library,
+            object_type=CanvasItem.ObjectType.PAGE_REFERENCE,
+        ).exists())
+
+    def test_page_card_positions_are_saved_and_removing_a_card_preserves_its_reference(self):
+        create_response = self.client.post(
+            reverse('workspace:page-card-create', kwargs={'pk': self.library.pk}),
+            data=json.dumps({
+                'document_id': self.document.pk,
+                'document_revision': self.document.file_revision,
+                'page_numbers': [2],
+            }),
+            content_type='application/json',
+        )
+        item_payload = create_response.json()['items'][0]
+        item = CanvasItem.objects.get(pk=item_payload['id'])
+        reference = item.reference
+        second_document = Document.objects.create(
+            library=self.library,
+            title='Second paper',
+            original_filename='second.pdf',
+            page_count=2,
+        )
+        target = self.create_reference(second_document)
+        self.assertEqual(self.post_connection(reference, target).status_code, 201)
+        save_response = self.client.post(
+            self.state_url,
+            data=json.dumps({
+                'camera': {'x': 2, 'y': -3, 'zoom': 1.25},
+                'items': [{
+                    'id': item.pk,
+                    'x': 520,
+                    'y': -180,
+                    'z_index': 8,
+                }],
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(create_response.status_code, 201)
+        self.assertEqual(save_response.status_code, 200)
+        item.refresh_from_db()
+        self.assertEqual((item.position_x, item.position_y, item.z_index), (520, -180, 8))
+
+        delete_response = self.client.delete(
+            reverse(
+                'workspace:page-card-detail',
+                kwargs={'pk': self.library.pk, 'item_id': item.pk},
+            ),
+        )
+
+        self.assertEqual(delete_response.status_code, 200)
+        self.assertFalse(CanvasItem.objects.filter(pk=item.pk).exists())
+        self.assertTrue(DocumentReference.objects.filter(pk=reference.pk).exists())
+        self.assertEqual(CanvasConnection.objects.count(), 1)
+
+    def test_workspace_uses_page_cards_for_connections_and_document_cards_as_fallback(self):
+        second_document = Document.objects.create(
+            library=self.library,
+            title='Second paper',
+            original_filename='second.pdf',
+            file_size=128,
+            page_count=2,
+        )
+        source = self.create_reference()
+        target = self.create_reference(second_document)
+        self.assertEqual(self.post_connection(source, target).status_code, 201)
+        self.client.post(
+            reverse('workspace:page-card-create', kwargs={'pk': self.library.pk}),
+            data=json.dumps({
+                'document_id': self.document.pk,
+                'document_revision': self.document.file_revision,
+                'page_numbers': [source.page_number],
+            }),
+            content_type='application/json',
+        )
+
+        response = self.client.get(
+            reverse('libraries:detail', kwargs={'pk': self.library.pk})
+        )
+        connection = response.context['canvas_connections'][0]
+        source_card = CanvasItem.objects.get(reference=source)
+        target_document_card = CanvasItem.objects.get(document=second_document)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(connection['source_item_id'], source_card.pk)
+        self.assertEqual(connection['target_item_id'], target_document_card.pk)
+        knowledge_map = self.client.get(
+            reverse('libraries:knowledge', kwargs={'pk': self.library.pk})
+        )
+        self.assertEqual(knowledge_map.context['reference_count'], 2)
+        self.assertEqual(knowledge_map.context['connection_count'], 1)
 
     def test_workspace_serializes_project_connections_with_canvas_endpoints(self):
         second_document = Document.objects.create(

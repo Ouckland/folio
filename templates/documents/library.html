@@ -18,15 +18,15 @@
         <div>
             <p class="eyebrow">Library</p>
             <h1>{{ library.name }}<span class="heading-subtitle">Documents</span></h1>
-            <p>Keep your reading materials together and open any PDF in Folio.</p>
+            <p>Keep PDFs, images, Word documents, and presentations together in Folio.</p>
         </div>
     </header>
 
     <section class="document-upload-panel" aria-labelledby="upload-heading">
         <div>
             <p class="eyebrow">Add to your library</p>
-            <h2 id="upload-heading">Upload a PDF</h2>
-            <p class="muted-copy">One PDF at a time · Up to {{ max_upload_mb }} MB</p>
+            <h2 id="upload-heading">Upload a document</h2>
+            <p class="muted-copy">PDF, PNG, JPG, WEBP, DOCX, or PPTX · Up to {{ max_upload_mb }} MB</p>
         </div>
         <form class="document-upload-form" method="post" enctype="multipart/form-data"
               action="{% url 'documents:upload' library_id=library.pk %}" data-document-upload-form>
@@ -35,17 +35,17 @@
                 <div class="form-errors" role="alert">{{ upload_form.non_field_errors }}</div>
             {% endif %}
             <div class="form-field">
-                <span class="form-field-label" id="upload-file-label">PDF file</span>
+                <span class="form-field-label" id="upload-file-label">Supported file</span>
                 <label class="upload-dropzone" for="{{ upload_form.file.id_for_label }}" data-upload-dropzone>
                     <span class="upload-dropzone-icon" aria-hidden="true">{% include "components/icon.html" with name="upload" size=24 %}</span>
                     <span class="upload-dropzone-copy">
-                        <strong>Drop a PDF here</strong>
+                        <strong>Drop a supported file here</strong>
                         <span>or <span class="upload-browse-link">browse files</span></span>
                     </span>
                     <span class="upload-dropzone-file" data-upload-file-name>No file selected</span>
                 </label>
                 {{ upload_form.file }}
-                <span class="field-hint" id="upload-file-hint">PDF only, up to {{ max_upload_mb }} MB. Your file is checked before it is added.</span>
+                <span class="field-hint" id="upload-file-hint">PDF, PNG, JPG, JPEG, WEBP, DOCX, or PPTX · up to {{ max_upload_mb }} MB. File contents are checked before upload.</span>
                 <span class="field-hint upload-file-status" id="upload-file-status" data-upload-file-status role="status" aria-live="polite"></span>
                 {% if upload_form.file.errors %}<div class="field-errors" role="alert">{{ upload_form.file.errors }}</div>{% endif %}
             </div>
@@ -53,11 +53,11 @@
                 <label for="{{ upload_form.title.id_for_label }}">Title <span class="muted-copy">(optional)</span></label>
                 {{ upload_form.title }}
                 {% if upload_form.title.errors %}<div class="field-errors" role="alert">{{ upload_form.title.errors }}</div>{% endif %}
-                <span class="field-hint">Leave blank to use the PDF filename.</span>
+                <span class="field-hint">Leave blank to use the filename.</span>
             </div>
             <div class="upload-actions">
                 <button class="primary-button" type="submit">
-                    {% include "components/icon.html" with name="upload" %} Upload PDF
+                    {% include "components/icon.html" with name="upload" %} Upload document
                 </button>
                 <progress class="upload-progress" max="100" value="0" data-upload-progress hidden aria-label="Upload progress"></progress>
                 <span class="upload-status" data-upload-status role="status" aria-live="polite"></span>
@@ -76,25 +76,34 @@
             <div class="document-list">
                 {% for document in documents %}
                     <article class="document-card">
-                        <div class="document-icon" aria-hidden="true">{% include "components/icon.html" with name="file-text" size=22 %}<span>PDF</span></div>
+                        <div class="document-icon" aria-hidden="true">{% include "components/icon.html" with name="file-text" size=22 %}<span>{{ document.get_document_type_display }}</span></div>
                         <div class="document-summary">
                             <h3><a href="{% url 'documents:reader' library_id=library.pk document_id=document.pk %}">{{ document.title }}</a></h3>
                             <p class="document-meta">
                                 <span>{{ document.original_filename }}</span>
-                                <span>{{ document.page_count }} page{{ document.page_count|pluralize }}</span>
+                                {% if document.page_count %}<span>{{ document.page_count }} {{ document.content_unit_label }}{{ document.page_count|pluralize }}</span>{% endif %}
+                                {% if document.document_type == "image" %}<span>Image · {{ document.mime_type }}</span>{% endif %}
                                 <span>{{ document.file_size|filesizeformat }}</span>
                                 <span>Added {{ document.created_at|date:"M j, Y" }}</span>
                             </p>
-                            <span class="processing-status status-{{ document.processing_status }}">{{ document.get_processing_status_display }}</span>
+                            <span class="processing-status status-{{ document.processing_status }}"
+                                  data-document-processing
+                                  data-status-url="{% url 'documents:processing-status' library_id=library.pk document_id=document.pk %}"
+                                  data-retry-url="{% url 'documents:processing-retry' library_id=library.pk document_id=document.pk %}">
+                                {{ document.get_processing_status_display }}{% if document.processing_error %} · {{ document.processing_error }}{% endif %}
+                            </span>
+                            {% if document.processing_status == "failed" %}
+                                <button class="quiet-button" type="button" data-retry-processing>Retry preview</button>
+                            {% endif %}
                         </div>
                         <div class="document-actions">
-                            <a class="quiet-button" href="{% url 'documents:reader' library_id=library.pk document_id=document.pk %}">{% include "components/icon.html" with name="book-open" size=15 %} Read</a>
+                            <a class="quiet-button" href="{% url 'documents:reader' library_id=library.pk document_id=document.pk %}">{% include "components/icon.html" with name="book-open" size=15 %} Open</a>
                             {% if document.reference_count %}
                                 <a class="quiet-button" href="{% url 'documents:reader' library_id=library.pk document_id=document.pk %}#references">
                                     {{ document.reference_count }} reference{{ document.reference_count|pluralize }}
                                 </a>
                             {% endif %}
-                            <a class="quiet-button" href="{% url 'documents:download' library_id=library.pk document_id=document.pk %}">{% include "components/icon.html" with name="upload" size=15 %} Download</a>
+                            <a class="quiet-button" href="{% url 'documents:download' library_id=library.pk document_id=document.pk %}">{% include "components/icon.html" with name="upload" size=15 %} Download original</a>
                             <a class="quiet-button" href="{% url 'documents:rename' library_id=library.pk document_id=document.pk %}">{% include "components/icon.html" with name="settings" size=15 %} Rename</a>
                             <a class="quiet-button" href="{% url 'documents:replace' library_id=library.pk document_id=document.pk %}">{% include "components/icon.html" with name="file-text" size=15 %} Replace</a>
                             <form method="post" action="{% url 'documents:delete' library_id=library.pk document_id=document.pk %}"
@@ -109,8 +118,8 @@
         {% else %}
             <div class="documents-empty-state">
                 <span class="empty-state-mark" aria-hidden="true">{% include "components/icon.html" with name="upload" %}</span>
-                <h3>Your library is ready for its first PDF</h3>
-                <p>Upload a document above to start building your reading collection.</p>
+                <h3>Your library is ready for its first document</h3>
+                <p>Upload a supported file above to start building your reading collection.</p>
             </div>
         {% endif %}
     </section>
@@ -119,4 +128,5 @@
 
 {% block scripts %}
 <script src="{% static 'documents/js/upload.js' %}" defer></script>
+<script src="{% static 'documents/js/processing.js' %}" defer></script>
 {% endblock %}

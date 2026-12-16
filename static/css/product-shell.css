@@ -264,6 +264,7 @@
 .is-sidebar-collapsed .product-sidebar-wordmark,
 .is-sidebar-collapsed .product-sidebar-create span,
 .is-sidebar-collapsed .product-sidebar-link > span,
+.is-sidebar-collapsed .product-sidebar-theme > span:last-child,
 .is-sidebar-collapsed .product-sidebar-project {
     position: absolute;
     width: 1px;
@@ -279,7 +280,15 @@
 .is-sidebar-collapsed .product-sidebar-create { justify-content: center; padding: 0; }
 .is-sidebar-collapsed .product-sidebar-link { justify-content: center; padding: 0; }
 .is-sidebar-collapsed .product-sidebar-bottom { align-items: center; }
-.is-sidebar-collapsed .product-sidebar-theme { justify-content: center; padding: 0; }
+.is-sidebar-collapsed .product-sidebar-theme {
+    justify-content: center;
+    width: 36px;
+    min-height: 36px;
+    margin-inline: auto;
+    gap: 0;
+    padding: 0;
+    border-radius: 50%;
+}
 .is-sidebar-collapsed .product-sidebar-user-name { display: none; }
 .is-sidebar-collapsed .product-sidebar-account { justify-content: center; flex-wrap: wrap; }
 .is-sidebar-collapsed .product-sidebar-logout { width: 30px; }
@@ -305,6 +314,7 @@
     .product-shell.is-sidebar-collapsed .product-sidebar-wordmark,
     .product-shell.is-sidebar-collapsed .product-sidebar-create span,
     .product-shell.is-sidebar-collapsed .product-sidebar-link > span,
+    .product-shell.is-sidebar-collapsed .product-sidebar-theme > span:last-child,
     .product-shell.is-sidebar-collapsed .product-sidebar-project {
         position: static;
         width: auto;
@@ -320,7 +330,15 @@
     .product-shell.is-sidebar-collapsed .product-sidebar-create { justify-content: flex-start; padding: 0 12px; }
     .product-shell.is-sidebar-collapsed .product-sidebar-link { justify-content: flex-start; padding: 0 10px; }
     .product-shell.is-sidebar-collapsed .product-sidebar-bottom { align-items: stretch; }
-    .product-shell.is-sidebar-collapsed .product-sidebar-theme { justify-content: flex-start; padding: 0 10px; }
+    .product-shell.is-sidebar-collapsed .product-sidebar-theme {
+        justify-content: flex-start;
+        width: 100%;
+        min-height: 36px;
+        margin: 0;
+        gap: 7px;
+        padding: 0 10px;
+        border-radius: 0;
+    }
     .product-shell.is-sidebar-collapsed .product-sidebar-user-name { display: block; }
     .product-shell.is-sidebar-collapsed .product-sidebar-account { justify-content: flex-start; flex-wrap: nowrap; }
 

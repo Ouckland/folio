@@ -22,5 +22,16 @@ urlpatterns = [
         name='reference-reader',
     ),
     path('<int:document_id>/file/', views.serve_document, name='file'),
+    path('<int:document_id>/thumbnail/', views.serve_thumbnail, name='thumbnail'),
     path('<int:document_id>/download/', views.download_document, name='download'),
+    path(
+        '<int:document_id>/processing/',
+        views.document_processing_status,
+        name='processing-status',
+    ),
+    path(
+        '<int:document_id>/processing/retry/',
+        views.retry_document_processing,
+        name='processing-retry',
+    ),
 ]

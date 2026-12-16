@@ -1,18 +1,26 @@
 import json
-from io import BytesIO
+import zipfile
+from datetime import timedelta
+from io import BytesIO, StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.template.defaultfilters import filesizeformat
 from django.urls import reverse
+from django.utils import timezone
+from PIL import Image
 from pypdf import PdfWriter
 
 from libraries.models import Library
+from workspace.models import CanvasConnection
 
 from .models import Document, DocumentReference
+from .processing import OfficeConversionError, process_office_document
 
 
 def make_pdf(page_count=1, password=None):
@@ -23,6 +31,28 @@ def make_pdf(page_count=1, password=None):
         writer.encrypt(password)
     content = BytesIO()
     writer.write(content)
+    return content.getvalue()
+
+
+def make_image(image_format='PNG', size=(24, 16)):
+    content = BytesIO()
+    Image.new('RGB', size, color=(20, 80, 120)).save(content, format=image_format)
+    return content.getvalue()
+
+
+def make_office_document(document_type=Document.Type.DOCX):
+    content = BytesIO()
+    required_part, main_content_type = (
+        ('word/document.xml', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml')
+        if document_type == Document.Type.DOCX
+        else ('ppt/presentation.xml', 'application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml')
+    )
+    with zipfile.ZipFile(content, 'w') as archive:
+        archive.writestr(
+            '[Content_Types].xml',
+            f'<Types><Override PartName="/{required_part}" ContentType="{main_content_type}"/></Types>',
+        )
+        archive.writestr(required_part, '<document/>')
     return content.getvalue()
 
 
@@ -138,7 +168,7 @@ class DocumentManagementTests(TestCase):
         empty_response = self.client.get(
             reverse('documents:library', kwargs={'library_id': self.library.pk})
         )
-        self.assertContains(empty_response, 'first PDF')
+        self.assertContains(empty_response, 'first document')
 
         document = self.create_document(title='Study guide')
         response = self.client.get(
@@ -231,6 +261,10 @@ class DocumentManagementTests(TestCase):
             self.assertContains(reader_response, 'aria-label="Zoom controls"')
             self.assertContains(reader_response, 'aria-label="Fit page to width"')
             self.assertContains(reader_response, 'aria-label="Save a page reference"')
+            self.assertContains(reader_response, 'data-toggle-page-selection')
+            self.assertContains(reader_response, 'data-add-selected-pages')
+            self.assertContains(reader_response, 'data-page-cards-url')
+            self.assertContains(reader_response, 'data-document-revision=')
             self.assertEqual(reader_response['X-Frame-Options'], 'DENY')
             self.assertContains(embedded_response, 'data-embedded-reader="true"')
             self.assertNotContains(embedded_response, 'data-product-sidebar')
@@ -403,7 +437,7 @@ class DocumentManagementTests(TestCase):
                 'reference_id': reference.pk,
             },
         ))
-        self.assertContains(reader_response, 'PDF replaced · check reference')
+        self.assertContains(reader_response, 'Source replaced · check reference')
         self.assertContains(reader_response, 'The original passage.')
         self.assertContains(reader_response, '"is_stale": true')
 
@@ -518,3 +552,269 @@ class DocumentManagementTests(TestCase):
         document.refresh_from_db()
         self.assertTrue(old_file_path.exists())
         self.assertEqual(document.original_filename, 'paper.pdf')
+
+    def test_image_upload_creates_thumbnail_and_serves_assets_only_to_owner(self):
+        response = self.client.post(
+            reverse('documents:upload', kwargs={'library_id': self.library.pk}),
+            {'file': SimpleUploadedFile('diagram.png', make_image(), content_type='image/png')},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        document = Document.objects.get(library=self.library)
+        self.assertEqual(document.document_type, Document.Type.IMAGE)
+        self.assertEqual(document.mime_type, 'image/png')
+        self.assertTrue(document.preview_ready)
+        self.assertTrue(Path(document.thumbnail_file.path).is_file())
+        route_kwargs = {'library_id': self.library.pk, 'document_id': document.pk}
+        reader = self.client.get(reverse('documents:reader', kwargs=route_kwargs))
+        original = self.client.get(reverse('documents:file', kwargs=route_kwargs))
+        thumbnail = self.client.get(reverse('documents:thumbnail', kwargs=route_kwargs))
+        self.assertContains(reader, 'data-image-reader')
+        self.assertContains(reader, 'image-reader.js')
+        self.assertEqual(original['Content-Type'], 'image/png')
+        self.assertEqual(thumbnail['Content-Type'], 'image/webp')
+        original.close()
+        thumbnail.close()
+
+        self.client.force_login(self.other_user)
+        self.assertEqual(self.client.get(reverse('documents:file', kwargs=route_kwargs)).status_code, 404)
+        self.assertEqual(self.client.get(reverse('documents:thumbnail', kwargs=route_kwargs)).status_code, 404)
+
+    def test_image_upload_rejects_mismatched_and_oversized_content(self):
+        upload_url = reverse('documents:upload', kwargs={'library_id': self.library.pk})
+        mismatched = self.client.post(
+            upload_url,
+            {'file': SimpleUploadedFile('diagram.jpg', make_image(), content_type='image/jpeg')},
+        )
+        with override_settings(MAX_IMAGE_DIMENSION=10, MAX_IMAGE_PIXELS=100):
+            oversized = self.client.post(
+                upload_url,
+                {'file': SimpleUploadedFile('large.png', make_image(size=(11, 10)), content_type='image/png')},
+            )
+
+        self.assertEqual(mismatched.status_code, 400)
+        self.assertEqual(oversized.status_code, 400)
+        self.assertEqual(Document.objects.count(), 0)
+
+    def test_replacing_an_image_removes_its_thumbnail_and_updates_document_type(self):
+        document = self.create_image_document(
+            SimpleUploadedFile('diagram.png', make_image(), content_type='image/png'),
+        )
+        old_image_path = Path(document.file.path)
+        old_thumbnail_path = Path(document.thumbnail_file.path)
+        response = self.client.post(
+            reverse('documents:replace', kwargs={
+                'library_id': self.library.pk,
+                'document_id': document.pk,
+            }),
+            {'file': self.uploaded_pdf('replacement.pdf')},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        document.refresh_from_db()
+        self.assertEqual(document.document_type, Document.Type.PDF)
+        self.assertFalse(document.thumbnail_file)
+        self.assertFalse(old_image_path.exists())
+        self.assertFalse(old_thumbnail_path.exists())
+
+    def test_image_references_validate_regions_and_canvas_cards_are_idempotent(self):
+        uploaded = SimpleUploadedFile('diagram.webp', make_image('WEBP'), content_type='image/webp')
+        document = self.create_image_document(uploaded)
+        region = {'x': 0.1, 'y': 0.2, 'width': 0.3, 'height': 0.4}
+        saved = self.create_reference(
+            document,
+            kind='image',
+            page_number=None,
+            position={'region': region},
+        )
+        invalid = self.create_reference(
+            document,
+            kind='image',
+            page_number=None,
+            position={'region': {'x': 0.8, 'y': 0.2, 'width': 0.3, 'height': 0.4}},
+        )
+        self.assertEqual(saved.status_code, 201)
+        self.assertEqual(invalid.status_code, 400)
+        reference = DocumentReference.objects.get(document=document)
+        self.assertEqual(reference.position, {'region': region})
+        related_document = self.create_document(title='Related source')
+        target = DocumentReference.objects.create(
+            document=related_document,
+            created_by=self.owner,
+            kind=DocumentReference.Kind.PAGE,
+            page_number=1,
+        )
+        connection = self.client.post(
+            reverse('workspace:connection-create', kwargs={'pk': self.library.pk}),
+            data=json.dumps({
+                'source_reference_id': reference.pk,
+                'target_reference_id': target.pk,
+                'relationship_type': 'explains',
+                'label': '',
+                'explanation': '',
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(connection.status_code, 201)
+        knowledge_map = self.client.get(reverse('libraries:knowledge', kwargs={'pk': self.library.pk}))
+        self.assertContains(knowledge_map, 'Image region')
+
+        create_url = reverse('workspace:image-card-create', kwargs={'pk': self.library.pk})
+        payload = {
+            'document_id': document.pk,
+            'document_revision': document.file_revision,
+        }
+        first = self.client.post(create_url, data=json.dumps(payload), content_type='application/json')
+        second = self.client.post(create_url, data=json.dumps(payload), content_type='application/json')
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(first.json()['created_count'], 1)
+        self.assertEqual(second.json()['created_count'], 0)
+        card = first.json()['items'][0]
+        self.assertEqual(card['object_type'], 'image_reference')
+        self.assertIn('/references/', card['reader_url'])
+        whole_image_reference = DocumentReference.objects.get(pk=card['reference_id'])
+        relationship = CanvasConnection.objects.get(
+            source_reference=reference,
+            target_reference=target,
+        )
+
+        removed = self.client.delete(reverse(
+            'workspace:page-card-detail',
+            kwargs={'pk': self.library.pk, 'item_id': card['id']},
+        ))
+        self.assertEqual(removed.status_code, 200)
+        self.assertTrue(DocumentReference.objects.filter(pk=reference.pk).exists())
+        self.assertTrue(DocumentReference.objects.filter(pk=whole_image_reference.pk).exists())
+        self.assertTrue(CanvasConnection.objects.filter(pk=relationship.pk).exists())
+
+    def create_image_document(self, uploaded_file):
+        response = self.client.post(
+            reverse('documents:upload', kwargs={'library_id': self.library.pk}),
+            {'file': uploaded_file},
+        )
+        self.assertEqual(response.status_code, 302)
+        return Document.objects.get(library=self.library)
+
+    def test_pptx_upload_is_queued_and_conversion_generates_protected_slide_previews(self):
+        uploaded = SimpleUploadedFile(
+            'slides.pptx',
+            make_office_document(Document.Type.PPTX),
+            content_type='application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        )
+        response = self.client.post(
+            reverse('documents:upload', kwargs={'library_id': self.library.pk}),
+            {'file': uploaded},
+        )
+        self.assertEqual(response.status_code, 302)
+        document = Document.objects.get(library=self.library)
+        self.assertEqual(document.document_type, Document.Type.PPTX)
+        self.assertEqual(document.processing_status, Document.ProcessingStatus.PENDING)
+        self.assertFalse(document.preview_ready)
+        pending_reader = self.client.get(reverse('documents:reader', kwargs={
+            'library_id': self.library.pk,
+            'document_id': document.pk,
+        }))
+        self.assertContains(pending_reader, 'data-office-processing')
+        self.assertNotContains(pending_reader, 'documents/js/pdf-reader.js')
+
+        with patch('documents.processing._convert_to_pdf', return_value=(make_pdf(2), 2)):
+            self.assertTrue(process_office_document(document.pk, document.file_revision))
+
+        document.refresh_from_db()
+        self.assertTrue(document.preview_ready)
+        self.assertEqual(document.page_count, 2)
+        ready_reader = self.client.get(reverse('documents:reader', kwargs={
+            'library_id': self.library.pk,
+            'document_id': document.pk,
+        }))
+        self.assertNotContains(ready_reader, 'data-office-processing')
+        self.assertContains(ready_reader, 'documents/js/pdf-reader.js')
+        cards = self.client.post(
+            reverse('workspace:page-card-create', kwargs={'pk': self.library.pk}),
+            data=json.dumps({
+                'document_id': document.pk,
+                'document_revision': document.file_revision,
+                'page_numbers': [2],
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(cards.status_code, 201)
+        self.assertEqual(cards.json()['items'][0]['location_label'], 'Slide')
+        self.assertEqual(cards.json()['items'][0]['document_type'], 'pptx')
+        route_kwargs = {'library_id': self.library.pk, 'document_id': document.pk}
+        preview = self.client.get(reverse('documents:file', kwargs=route_kwargs))
+        download = self.client.get(reverse('documents:download', kwargs=route_kwargs))
+        self.assertEqual(preview['Content-Type'], 'application/pdf')
+        self.assertEqual(download['Content-Type'], document.mime_type)
+        self.assertIn('.pptx', download['Content-Disposition'])
+        preview.close()
+        download.close()
+
+    def test_office_conversion_failure_is_reported_and_stale_results_are_discarded(self):
+        uploaded = SimpleUploadedFile('notes.docx', make_office_document())
+        self.assertEqual(
+            self.client.post(
+                reverse('documents:upload', kwargs={'library_id': self.library.pk}),
+                {'file': uploaded},
+            ).status_code,
+            302,
+        )
+        document = Document.objects.get(library=self.library)
+        with patch(
+            'documents.processing._convert_to_pdf',
+            side_effect=OfficeConversionError('LibreOffice is unavailable.'),
+        ):
+            self.assertFalse(process_office_document(document.pk, document.file_revision))
+        document.refresh_from_db()
+        self.assertEqual(document.processing_status, Document.ProcessingStatus.FAILED)
+        self.assertEqual(document.processing_error, 'LibreOffice is unavailable.')
+
+        document.processing_status = Document.ProcessingStatus.PENDING
+        document.save(update_fields=['processing_status'])
+
+        def replace_during_conversion(current):
+            Document.objects.filter(pk=current.pk).update(
+                file_revision=current.file_revision + 1,
+                processing_status=Document.ProcessingStatus.PENDING,
+            )
+            return make_pdf(), 1
+
+        with patch('documents.processing._convert_to_pdf', side_effect=replace_during_conversion):
+            self.assertFalse(process_office_document(document.pk, document.file_revision))
+        document.refresh_from_db()
+        self.assertEqual(document.file_revision, 2)
+        self.assertEqual(document.processing_status, Document.ProcessingStatus.PENDING)
+        self.assertFalse(document.preview_file)
+
+    def test_invalid_office_archive_is_rejected(self):
+        response = self.client.post(
+            reverse('documents:upload', kwargs={'library_id': self.library.pk}),
+            {'file': SimpleUploadedFile('broken.docx', b'not a zip archive')},
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(Document.objects.count(), 0)
+
+    def test_office_processor_recovers_interrupted_jobs(self):
+        document = Document.objects.create(
+            library=self.library,
+            title='Interrupted conversion',
+            document_type=Document.Type.DOCX,
+            original_filename='interrupted.docx',
+            mime_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            processing_status=Document.ProcessingStatus.PROCESSING,
+        )
+        Document.objects.filter(pk=document.pk).update(
+            updated_at=timezone.now() - timedelta(hours=1),
+        )
+        output = StringIO()
+        with patch(
+            'documents.processing._convert_to_pdf',
+            side_effect=OfficeConversionError('LibreOffice is unavailable.'),
+        ):
+            call_command('process_office_documents', limit=1, stdout=output)
+
+        document.refresh_from_db()
+        self.assertEqual(document.processing_status, Document.ProcessingStatus.FAILED)
+        self.assertIn('1 interrupted jobs recovered', output.getvalue())

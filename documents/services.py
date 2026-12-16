@@ -1,114 +1,157 @@
 from pathlib import Path
 
-from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import transaction
-from pypdf import PdfReader
-from pypdf.errors import PdfReadError
+from django.core.files.base import ContentFile
+from django.db import DatabaseError, transaction
 
+from .handlers import ImageDocumentHandler, PDFDocumentHandler, UploadInspection
 from .models import Document
 
 
-def inspect_pdf(uploaded_file):
-    filename = uploaded_file.name.replace('\\', '/').rsplit('/', 1)[-1]
-    if not filename.lower().endswith('.pdf'):
-        raise ValidationError('Choose a file with a .pdf extension.')
-
-    max_size = settings.MAX_PDF_UPLOAD_SIZE_MB * 1024 * 1024
-    if uploaded_file.size > max_size:
-        raise ValidationError(
-            f'The PDF must be no larger than {settings.MAX_PDF_UPLOAD_SIZE_MB} MB.'
-        )
-
-    try:
-        uploaded_file.seek(0)
-        header = uploaded_file.read(1024)
-        if b'%PDF-' not in header:
-            raise ValidationError('The selected file is not a PDF.')
-        uploaded_file.seek(0)
-        reader = PdfReader(uploaded_file, strict=True)
-        if reader.is_encrypted:
-            raise ValidationError(
-                'Password-protected PDFs are not supported. Remove the password and try again.'
-            )
-        page_count = len(reader.pages)
-    except ValidationError:
-        raise
-    except (PdfReadError, OSError, ValueError, EOFError) as error:
-        raise ValidationError('The PDF is damaged or could not be read.') from error
-    finally:
-        uploaded_file.seek(0)
-
-    if page_count == 0:
-        raise ValidationError('The PDF must contain at least one page.')
-    return page_count
+inspect_pdf = PDFDocumentHandler.inspect
 
 
 def default_document_title(filename):
     safe_filename = filename.replace('\\', '/').rsplit('/', 1)[-1]
-    return Path(safe_filename).stem[:255] or 'Untitled PDF'
+    return Path(safe_filename).stem[:255] or 'Untitled document'
 
 
-def create_document(*, library, uploaded_file, page_count, title=''):
+def _stored_asset(field_file):
+    if not field_file:
+        return None
+    return field_file.storage, field_file.name
+
+
+def _delete_assets(assets):
+    for asset in assets:
+        if asset:
+            storage, name = asset
+            if name:
+                storage.delete(name)
+
+
+def _inspection(inspection=None, page_count=None):
+    if inspection is not None:
+        return inspection
+    if page_count is not None:
+        return UploadInspection(
+            document_type=Document.Type.PDF,
+            mime_type='application/pdf',
+            page_count=page_count,
+        )
+    raise ValidationError('The uploaded file has not been validated.')
+
+
+def create_document(*, library, uploaded_file, page_count=None, inspection=None, title=''):
+    inspection = _inspection(inspection, page_count)
     filename = uploaded_file.name.replace('\\', '/').rsplit('/', 1)[-1][:255]
+    thumbnail = (
+        ImageDocumentHandler.create_thumbnail(uploaded_file)
+        if inspection.document_type == Document.Type.IMAGE
+        else None
+    )
     document = Document(
         library=library,
         title=title.strip() or default_document_title(filename),
+        document_type=inspection.document_type,
         original_filename=filename,
+        mime_type=inspection.mime_type,
         file_size=uploaded_file.size,
-        page_count=page_count,
-        processing_status=Document.ProcessingStatus.COMPLETED,
+        page_count=inspection.page_count,
+        processing_status=(
+            Document.ProcessingStatus.PENDING
+            if inspection.document_type in {Document.Type.DOCX, Document.Type.PPTX}
+            else Document.ProcessingStatus.COMPLETED
+        ),
     )
-
     try:
         with transaction.atomic():
-            document.file.save(filename, uploaded_file, save=False)
             document.save()
-    except Exception:
-        if document.file.name:
-            document.file.delete(save=False)
+            document.file.save(filename, uploaded_file, save=False)
+            if thumbnail is not None:
+                document.thumbnail_file.save(
+                    'thumbnail.webp',
+                    ContentFile(thumbnail),
+                    save=False,
+                )
+            document.save()
+    except (DatabaseError, OSError, ValidationError):
+        _delete_assets([
+            _stored_asset(document.file),
+            _stored_asset(document.thumbnail_file),
+        ])
         raise
     return document
 
 
-def replace_document_file(*, document, uploaded_file, page_count):
-    storage = document.file.storage
-    old_name = document.file.name
+def replace_document_file(*, document, uploaded_file, page_count=None, inspection=None):
+    inspection = _inspection(inspection, page_count)
     filename = uploaded_file.name.replace('\\', '/').rsplit('/', 1)[-1][:255]
-    new_name = None
-
+    thumbnail = (
+        ImageDocumentHandler.create_thumbnail(uploaded_file)
+        if inspection.document_type == Document.Type.IMAGE
+        else None
+    )
+    old_assets = [
+        _stored_asset(document.file),
+        _stored_asset(document.thumbnail_file),
+        _stored_asset(document.preview_file),
+    ]
+    document.file_revision += 1
+    document.thumbnail_file.name = ''
+    document.preview_file.name = ''
+    document.preview_revision = None
+    document.original_filename = filename
+    document.mime_type = inspection.mime_type
+    document.file_size = uploaded_file.size
+    document.page_count = inspection.page_count
+    document.document_type = inspection.document_type
+    document.processing_status = (
+        Document.ProcessingStatus.PENDING
+        if inspection.document_type in {Document.Type.DOCX, Document.Type.PPTX}
+        else Document.ProcessingStatus.COMPLETED
+    )
+    document.processing_error = ''
     try:
         with transaction.atomic():
             document.file.save(filename, uploaded_file, save=False)
-            new_name = document.file.name
-            document.original_filename = filename
-            document.file_size = uploaded_file.size
-            document.page_count = page_count
-            document.processing_status = Document.ProcessingStatus.COMPLETED
-            document.file_revision += 1
+            if thumbnail is not None:
+                document.thumbnail_file.save(
+                    'thumbnail.webp',
+                    ContentFile(thumbnail),
+                    save=False,
+                )
             document.save(update_fields=[
                 'file',
+                'thumbnail_file',
+                'preview_file',
+                'preview_revision',
+                'document_type',
                 'original_filename',
+                'mime_type',
                 'file_size',
                 'page_count',
-                'processing_status',
                 'file_revision',
+                'processing_status',
+                'processing_error',
                 'updated_at',
             ])
-    except Exception:
-        if new_name:
-            storage.delete(new_name)
+    except (DatabaseError, OSError, ValidationError):
+        _delete_assets([
+            _stored_asset(document.file),
+            _stored_asset(document.thumbnail_file),
+        ])
         raise
-
-    if old_name and old_name != new_name:
-        storage.delete(old_name)
+    _delete_assets(old_assets)
     return document
 
 
 def delete_document(document):
-    storage = document.file.storage
-    stored_name = document.file.name
+    assets = [
+        _stored_asset(document.file),
+        _stored_asset(document.thumbnail_file),
+        _stored_asset(document.preview_file),
+    ]
     with transaction.atomic():
         document.delete()
-    if stored_name:
-        storage.delete(stored_name)
+    _delete_assets(assets)
