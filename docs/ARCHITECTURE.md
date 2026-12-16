@@ -1,0 +1,208 @@
+# Folio — Technical Architecture
+
+## 1. Architecture Overview
+
+Folio will initially use a Django monolithic architecture.
+
+The backend, application logic, authentication, database operations and server-rendered pages will live within one Django project.
+
+The frontend will use Django templates, HTML, CSS and vanilla JavaScript.
+
+Specialized JavaScript libraries will handle complex interactive experiences such as the spatial canvas and PDF rendering.
+
+The architecture should remain modular without introducing unnecessary services or microservices.
+
+## 2. Technology Stack
+
+| Layer | Technology | Responsibility |
+|---|---|---|
+| Backend | Python / Django | Application logic and server-side functionality |
+| Frontend | Django Templates | Server-rendered interface |
+| Styling | HTML / CSS | Application presentation |
+| Interactivity | Vanilla JavaScript | Client-side interactions |
+| Database | PostgreSQL | Persistent application data |
+| Canvas | Konva.js | Spatial document workspace |
+| PDF Rendering | PDF.js | PDF page rendering |
+| AI | External LLM API | Document understanding and tutoring |
+| PDF Extraction | pypdf | Initial PDF text extraction |
+| Static Files | WhiteNoise | Static asset serving |
+| Deployment | Gunicorn | Production application server |
+
+Additional technologies should only be introduced when required.
+
+## 3. Initial Django Application Structure
+
+The project should begin with a small number of Django apps.
+
+### `config`
+Responsible for:
+- Django settings.
+- URL configuration.
+- WSGI and ASGI configuration.
+- Environment-specific configuration.
+
+### `accounts`
+Responsible for:
+- User authentication.
+- User registration.
+- Login and logout.
+- User profile information.
+
+### `libraries`
+Responsible for:
+- Library creation and management.
+- Library listing.
+- Library-specific settings.
+- Library navigation.
+
+### `documents`
+Responsible for:
+- PDF uploads.
+- Document metadata.
+- Document ownership and library relationships.
+- PDF processing foundations.
+
+### `workspace`
+Responsible for:
+- Canvas data.
+- Document positions.
+- Canvas connections.
+- Workspace state.
+
+### Future applications
+
+Additional applications may be introduced when their functionality becomes necessary.
+
+Potential future apps include:
+- `ai_assistant`
+- `knowledge`
+
+These should not be created prematurely during Phase 1.
+
+## 4. Core Data Models
+
+The initial domain model should be designed around the following entities.
+
+### User
+Represents an authenticated Folio user.
+
+### Library
+Represents a collection of learning materials.
+
+Initial fields:
+- owner
+- name
+- description
+- created_at
+- updated_at
+
+### Document
+Represents an uploaded PDF belonging to a library.
+
+Initial fields:
+- library
+- title
+- file
+- original_filename
+- file_size
+- processing_status
+- created_at
+- updated_at
+
+### CanvasItem
+Represents a document's visual placement on a library canvas.
+
+Initial fields:
+- library
+- document
+- position_x
+- position_y
+- width
+- height
+- rotation
+- z_index
+
+### CanvasConnection
+Represents a saved visual relationship between two canvas items.
+
+Initial fields:
+- library
+- source_item
+- target_item
+- label
+- created_at
+
+CanvasConnection is a basic foundation for future connections. AI-generated page-level knowledge relationships will be designed separately during later phases.
+
+## 5. Important Architectural Decisions
+
+### Django Monolith
+Start with one Django project. Do not introduce microservices.
+
+### Server-Rendered Frontend
+Use Django templates rather than React.
+
+Vanilla JavaScript will handle interactive components.
+
+### Canvas and Document Reader Separation
+The canvas and PDF reader are separate experiences.
+
+Konva.js handles the spatial workspace and its interactive objects.
+
+PDF.js handles actual PDF page rendering.
+
+PDF pages should not be rendered entirely inside Konva.
+
+### Persistent Canvas State
+Document positions and connections should be stored in PostgreSQL.
+
+The canvas should restore its previous state when a library is reopened.
+
+### AI Independence
+AI functionality should be implemented later through a provider-independent service layer.
+
+Avoid coupling the entire application to one LLM provider.
+
+### Page-Level Source References
+AI processing must preserve document identity and page numbers.
+
+Every extracted page or text chunk should retain enough metadata to support accurate citations later.
+
+## 6. File Storage
+
+Uploaded PDFs should be stored using Django's file storage system.
+
+Development should use local media storage.
+
+Production storage can be reconsidered before deployment.
+
+## 7. Security and Data Ownership
+
+- Users must only access their own libraries and documents.
+- Every relevant database query must respect ownership.
+- Uploaded files must be validated.
+- File access must not rely solely on hiding frontend links.
+- Sensitive configuration must use environment variables.
+
+## 8. Development Principles
+
+1. Keep business logic out of templates.
+2. Avoid unnecessarily large Django views.
+3. Use reusable templates and components.
+4. Validate user input on the server.
+5. Keep JavaScript organized into separate modules.
+6. Avoid unnecessary dependencies.
+7. Write tests for important application behavior.
+8. Preserve existing working functionality when extending the project.
+
+---
+
+**Architecture status:** Initial proposal. Update this document whenever an important technical decision changes.
+
+## Phase 1 Implementation Decisions
+
+- Folio uses a custom `accounts.User` model with email as the unique identifier.
+- Authentication is implemented with Django Allauth and the Google provider; local password authentication is not part of the user experience.
+- PostgreSQL is selected when `POSTGRES_DB` is set. SQLite remains a development fallback for environments without a database server.
+- Library routes always filter by `owner=request.user`; templates do not provide the security boundary.
+- Canvas models are persisted for Phase 2 foundations but no canvas interactions are exposed in Phase 1.

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Your libraries — Folio{% endblock %}
+{% block content %}
+<section class="page-shell">
+    <header class="page-header">
+        <div>
+            <p class="eyebrow">My workspace</p>
+            <h1>Libraries</h1>
+        </div>
+        <a class="primary-button" href="{% url 'libraries:create' %}">New library</a>
+    </header>
+
+    {% if libraries %}
+    <div class="library-grid">
+        {% for library in libraries %}
+        <a class="library-card" href="{% url 'libraries:detail' pk=library.pk %}">
+            <span class="card-index">{{ forloop.counter|stringformat:"02d" }}</span>
+            <h2>{{ library.name }}</h2>
+            <p>{{ library.description|default:"No description yet."|truncatewords:18 }}</p>
+            <span class="card-meta">{{ library.documents.count }} document{{ library.documents.count|pluralize }}</span>
+        </a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <p class="eyebrow">A fresh beginning</p>
+        <h2>Create your first library</h2>
+        <p>Bring a subject, course, or research topic into one focused space.</p>
+        <a class="primary-button" href="{% url 'libraries:create' %}">Create library</a>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

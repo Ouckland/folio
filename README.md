@@ -85,3 +85,46 @@ Folio is being built for personal use first. Product decisions and additional fe
 Folio aims to become a spatial knowledge environment for students, researchers, and anyone working with large collections of information.
 
 **The goal is not just to store knowledge, but to make it explorable and understandable.**
+
+## Phase 1 Local Development
+
+### Requirements
+- Python 3.12+ (the existing virtual environment may be reused)
+- PostgreSQL 14+ for the production-style database
+- A Google OAuth 2.0 web application
+
+### Setup
+
+```powershell
+cd C:\Users\isele\Desktop\Code\startup\folio
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+copy .env.example .env
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py createsuperuser
+.\.venv\Scripts\python.exe manage.py runserver
+```
+
+For the default development database, leave `POSTGRES_DB` empty to use SQLite. To use PostgreSQL, create a database and set all `POSTGRES_*` variables.
+
+### Google OAuth
+1. Open Google Cloud Console and create or select a project.
+2. Configure the OAuth consent screen and add `email` and `profile` scopes.
+3. Create an OAuth 2.0 Client ID with application type **Web application**.
+4. Add `http://127.0.0.1:8000/accounts/google/login/callback/` as an authorized redirect URI.
+5. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`.
+
+Live Google login cannot be validated until real OAuth credentials and redirect URLs are configured.
+
+### Environment variables
+- `DJANGO_SECRET_KEY`
+- `DJANGO_DEBUG`
+- `DJANGO_ALLOWED_HOSTS`
+- `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+
+### Tests
+
+```powershell
+.\.venv\Scripts\python.exe manage.py test
+.\.venv\Scripts\python.exe manage.py check
+```

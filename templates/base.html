@@ -1,0 +1,33 @@
+<!doctype html>
+{% load static %}
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Folio{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body>
+    {% if user.is_authenticated %}
+    <nav class="topbar" aria-label="Primary navigation">
+        <a class="brand" href="{% url 'libraries:dashboard' %}">Folio</a>
+        <div class="nav-actions">
+            <span class="user-name">{{ user.display_name|default:user.email }}</span>
+            <form method="post" action="{% url 'account_logout' %}">
+                {% csrf_token %}
+                <button class="text-button" type="submit">Log out</button>
+            </form>
+        </div>
+    </nav>
+    {% endif %}
+    <main>
+        {% if messages %}
+        <div class="messages">
+            {% for message in messages %}<p>{{ message }}</p>{% endfor %}
+        </div>
+        {% endif %}
+        {% block content %}{% endblock %}
+    </main>
+    <script src="{% static 'js/app.js' %}" defer></script>
+</body>
+</html>

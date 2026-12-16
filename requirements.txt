@@ -1,5 +1,6 @@
 # Web framework
 Django>=5.2,<5.3
+django-allauth[socialaccount]>=65.23,<66
 
 # Database
 psycopg[binary]>=3.2,<4.0

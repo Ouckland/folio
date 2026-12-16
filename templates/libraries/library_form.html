@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{{ mode }} library — Folio{% endblock %}
+{% block content %}
+<section class="page-shell narrow">
+    <a class="back-link" href="{% if library %}{% url 'libraries:detail' pk=library.pk %}{% else %}{% url 'libraries:dashboard' %}{% endif %}">← Back</a>
+    <header class="page-header">
+        <div>
+            <p class="eyebrow">{{ mode }} library</p>
+            <h1>{% if library %}Edit details{% else %}New library{% endif %}</h1>
+        </div>
+    </header>
+    <form class="library-form" method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        {% if form.errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+        <button class="primary-button" type="submit">{{ mode }} library</button>
+    </form>
+</section>
+{% endblock %}

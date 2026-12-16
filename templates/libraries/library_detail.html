@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ library.name }} — Folio{% endblock %}
+{% block content %}
+<section class="page-shell">
+    <a class="back-link" href="{% url 'libraries:dashboard' %}">← Libraries</a>
+    <header class="library-header">
+        <div>
+            <p class="eyebrow">Library</p>
+            <h1>{{ library.name }}</h1>
+            {% if library.description %}<p class="library-description">{{ library.description }}</p>{% endif %}
+        </div>
+        <div class="header-actions">
+            <a class="secondary-button" href="{% url 'libraries:edit' pk=library.pk %}">Edit</a>
+            <form method="post" action="{% url 'libraries:delete' pk=library.pk %}" onsubmit="return confirm('Delete this library and its data?');">
+                {% csrf_token %}
+                <button class="danger-button" type="submit">Delete</button>
+            </form>
+        </div>
+    </header>
+    <div class="workspace-placeholder">
+        <p class="eyebrow">Workspace</p>
+        <h2>Your spatial canvas is ready for Phase 2</h2>
+        <p>Document upload and canvas interactions will be added in later phases.</p>
+    </div>
+</section>
+{% endblock %}

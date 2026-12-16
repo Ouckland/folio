@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Sign in — Folio{% endblock %}
+{% block content %}
+<section class="auth-shell">
+    <div class="auth-card">
+        <a class="brand auth-brand" href="{% url 'home' %}">Folio</a>
+        <p class="eyebrow">Spatial learning workspace</p>
+        <h1>Your knowledge,<br>connected.</h1>
+        <p class="auth-copy">Organize learning materials and build a clearer view of what you know.</p>
+        <a class="google-button" href="{% url 'google_login' %}">
+            <span class="google-mark" aria-hidden="true">G</span>
+            Continue with Google
+        </a>
+    </div>
+</section>
+{% endblock %}
