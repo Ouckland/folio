@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -108,24 +109,9 @@ class MockProvider(LLMProvider):
         seen = set()
         for chunk in chunks:
             content = chunk.get("content", "")
-            for source in chunk.get("source_blocks", []):
-                if source.get("kind") == "heading":
-                    name = source.get("text") or source.get("heading") or ""
-                    if name:
-                        evidence = self._evidence_for_excerpt(chunk, name)
-                        if not evidence:
-                            continue
-                        self._add_concept(
-                            concepts,
-                            seen,
-                            name,
-                            "topic",
-                            "",
-                            evidence,
-                            chunk,
-                        )
-            for match in __import__("re").finditer(
-                r"\b([A-Z][A-Za-z0-9-]*(?:\s+[a-z][A-Za-z0-9-]*){0,3})\s+(?:is|means|refers to)\s+([^.!?]{10,180}[.!?])",
+            local_concepts = []
+            for match in re.finditer(
+                r"\b([A-Z][A-Za-z0-9-]*(?:[ \t]+[a-z][A-Za-z0-9-]*){0,3})[ \t]+(?:is|means|refers to)[ \t]+([^.!?]{10,180}[.!?])",
                 content,
             ):
                 name, definition = match.group(1), match.group(2).strip()
@@ -140,24 +126,53 @@ class MockProvider(LLMProvider):
                         evidence,
                         chunk,
                     )
-            for match in __import__("re").finditer(
-                r"\b([A-Z][A-Za-z0-9-]*(?:\s+[A-Z][A-Za-z0-9-]*){0,2})\b",
-                content,
-            ):
-                name = match.group(1)
-                if len(name) < 4 or name.lower() in {"the", "this", "that", "chapter"}:
-                    continue
-                evidence = self._evidence_for_excerpt(chunk, name)
-                if evidence:
+                    if name not in local_concepts:
+                        local_concepts.append(name)
+            action_patterns = [
+                (r"\b([A-Z][A-Za-z0-9-]*(?:[ \t]+[a-z][A-Za-z0-9-]*){0,3})[ \t]+requires[ \t]+([a-z][A-Za-z0-9-]*(?:[ \t]+(?!(?:and|or|to|that|by|for|with|during)\b)[a-z][A-Za-z0-9-]*){0,5})", "requires"),
+                (r"\b([A-Z][A-Za-z0-9-]*(?:[ \t]+[a-z][A-Za-z0-9-]*){0,3})[ \t]+strengthens[ \t]+([a-z][A-Za-z0-9-]*(?:[ \t]+(?!(?:and|or|to|that|by|for|with|during)\b)[a-z][A-Za-z0-9-]*){0,5})", "causes"),
+                (r"\b([A-Z][A-Za-z0-9-]*(?:[ \t]+[a-z][A-Za-z0-9-]*){0,3})[ \t]+determines[ \t]+([a-z][A-Za-z0-9-]*(?:[ \t]+(?!(?:and|or|to|that|by|for|with|during)\b)[a-z][A-Za-z0-9-]*){0,5})", "causes"),
+                (r"\b([A-Z][A-Za-z0-9-]*(?:[ \t]+[a-z][A-Za-z0-9-]*){0,3})[ \t]+schedules[ \t]+([a-z][A-Za-z0-9-]*(?:[ \t]+(?!(?:and|or|to|that|by|for|with|during)\b)[a-z][A-Za-z0-9-]*){0,5})", "causes"),
+                (r"\b([A-Z][A-Za-z0-9-]*(?:[ \t]+[a-z][A-Za-z0-9-]*){0,3})[ \t]+improves[ \t]+([a-z][A-Za-z0-9-]*(?:[ \t]+(?!(?:and|or|to|that|by|for|with|during)\b)[a-z][A-Za-z0-9-]*){0,5})", "causes"),
+                (r"\b([A-Z][A-Za-z0-9-]*(?:[ \t]+[a-z][A-Za-z0-9-]*){0,3})[ \t]+can be combined with[ \t]+([A-Z][A-Za-z0-9-]*(?:[ \t]+[a-z][A-Za-z0-9-]*){0,3})", "similar_to"),
+            ]
+            for pattern, relationship_type in action_patterns:
+                for match in re.finditer(pattern, content, re.I):
+                    source_name = match.group(1).strip()
+                    target_name = match.group(2).strip()
+                    if source_name.casefold() in {"it", "this", "that"}:
+                        if not local_concepts:
+                            continue
+                        source_name = local_concepts[-1]
+                    if len(source_name) < 4 or len(target_name) < 4:
+                        continue
+                    source_evidence = self._evidence_for_excerpt(chunk, source_name)
+                    target_evidence = self._evidence_for_excerpt(chunk, target_name)
+                    if not source_evidence or not target_evidence:
+                        continue
+                    source_definition = match.group(0)
                     self._add_concept(
                         concepts,
                         seen,
-                        name,
-                        "named_entity",
-                        "",
-                        evidence,
+                        source_name,
+                        "concept",
+                        source_definition,
+                        source_evidence,
                         chunk,
                     )
+                    if source_name not in local_concepts:
+                        local_concepts.append(source_name)
+                    self._add_concept(
+                        concepts,
+                        seen,
+                        target_name,
+                        "concept",
+                        source_definition,
+                        target_evidence,
+                        chunk,
+                    )
+                    if target_name not in local_concepts:
+                        local_concepts.append(target_name)
         return {"concepts": concepts}
 
     def _add_concept(self, concepts, seen, name, category, definition, evidence, chunk):
@@ -196,28 +211,59 @@ class MockProvider(LLMProvider):
         by_chunk = {}
         for concept in concepts:
             for evidence in concept.get("evidence", []):
-                by_chunk.setdefault(evidence["chunk_id"], []).append(concept)
+                evidence_chunk_ids = evidence.get("chunk_ids", [])
+                if evidence.get("chunk_id"):
+                    evidence_chunk_ids = [
+                        evidence["chunk_id"],
+                        *evidence_chunk_ids,
+                    ]
+                for evidence_chunk_id in dict.fromkeys(evidence_chunk_ids):
+                    by_chunk.setdefault(evidence_chunk_id, []).append(concept)
         for chunk in chunks:
             chunk_concepts = by_chunk.get(chunk["chunk_id"], [])
             content = chunk.get("content", "")
             explicit_patterns = [
-                (r"([A-Za-z][A-Za-z0-9 -]{1,40})\s+depends on\s+([A-Za-z][A-Za-z0-9 -]{1,40})", "depends_on"),
-                (r"([A-Za-z][A-Za-z0-9 -]{1,40})\s+requires\s+([A-Za-z][A-Za-z0-9 -]{1,40})", "requires"),
-                (r"([A-Za-z][A-Za-z0-9 -]{1,40})\s+causes\s+([A-Za-z][A-Za-z0-9 -]{1,40})", "causes"),
-                (r"([A-Za-z][A-Za-z0-9 -]{1,40})\s+contradicts\s+([A-Za-z][A-Za-z0-9 -]{1,40})", "contradicts"),
-                (r"([A-Za-z][A-Za-z0-9 -]{1,40})\s+explains\s+([A-Za-z][A-Za-z0-9 -]{1,40})", "explains"),
-                (r"([A-Za-z][A-Za-z0-9 -]{1,40})\s+extends\s+([A-Za-z][A-Za-z0-9 -]{1,40})", "extends"),
-                (r"([A-Za-z][A-Za-z0-9 -]{1,40})\s+is an example of\s+([A-Za-z][A-Za-z0-9 -]{1,40})", "example_of"),
+                (r"([A-Za-z][A-Za-z0-9 -]{1,40})[ \t]+depends on[ \t]+([A-Za-z][A-Za-z0-9 -]{1,40})", "depends_on"),
+                (r"([A-Za-z][A-Za-z0-9 -]{1,40})[ \t]+requires[ \t]+([A-Za-z][A-Za-z0-9 -]{1,40})", "requires"),
+                (r"([A-Za-z][A-Za-z0-9 -]{1,40})[ \t]+causes[ \t]+([A-Za-z][A-Za-z0-9 -]{1,40})", "causes"),
+                (r"([A-Za-z][A-Za-z0-9 -]{1,40})[ \t]+contradicts[ \t]+([A-Za-z][A-Za-z0-9 -]{1,40})", "contradicts"),
+                (r"([A-Za-z][A-Za-z0-9 -]{1,40})[ \t]+explains[ \t]+([A-Za-z][A-Za-z0-9 -]{1,40})", "explains"),
+                (r"([A-Za-z][A-Za-z0-9 -]{1,40})[ \t]+extends[ \t]+([A-Za-z][A-Za-z0-9 -]{1,40})", "extends"),
+                (r"([A-Za-z][A-Za-z0-9 -]{1,40})[ \t]+is an example of[ \t]+([A-Za-z][A-Za-z0-9 -]{1,40})", "example_of"),
+                (r"([A-Za-z][A-Za-z0-9 -]{1,40})[ \t]+strengthens[ \t]+([A-Za-z][A-Za-z0-9 -]{1,40}?)(?=[ \t]+(?:and|or|to|that|by|for|with|during)\b|[.!?]|$)", "causes"),
+                (r"([A-Za-z][A-Za-z0-9 -]{1,40})[ \t]+determines[ \t]+([A-Za-z][A-Za-z0-9 -]{1,40}?)(?=[ \t]+(?:and|or|to|that|by|for|with|during)\b|[.!?]|$)", "causes"),
+                (r"([A-Za-z][A-Za-z0-9 -]{1,40})[ \t]+schedules[ \t]+([A-Za-z][A-Za-z0-9 -]{1,40}?)(?=[ \t]+(?:and|or|to|that|by|for|with|during)\b|[.!?]|$)", "causes"),
+                (r"([A-Za-z][A-Za-z0-9 -]{1,40})[ \t]+improves[ \t]+([A-Za-z][A-Za-z0-9 -]{1,40}?)(?=[ \t]+(?:and|or|to|that|by|for|with|during)\b|[.!?]|$)", "causes"),
+                (r"([A-Za-z][A-Za-z0-9 -]{1,40})[ \t]+can be combined with[ \t]+([A-Za-z][A-Za-z0-9 -]{1,40})", "similar_to"),
             ]
             for pattern, relationship_type in explicit_patterns:
                 for match in __import__("re").finditer(pattern, content, __import__("re").I):
                     source_name = match.group(1).strip()
                     target_name = match.group(2).strip()
                     source = next((c for c in chunk_concepts if c["canonical_name"].casefold() == source_name.casefold()), None)
+                    if source_name.casefold() in {"it", "this", "that"}:
+                        source = chunk_concepts[0] if chunk_concepts else None
                     target = next((c for c in chunk_concepts if c["canonical_name"].casefold() == target_name.casefold()), None)
                     if not source or not target:
                         continue
-                    evidence = source["evidence"][0]
+                    evidence = [
+                        item
+                        for item in source["evidence"]
+                        if chunk["chunk_id"] in {
+                            item.get("chunk_id"),
+                            *item.get("chunk_ids", []),
+                        }
+                    ]
+                    target_evidence = [
+                        item
+                        for item in target["evidence"]
+                        if chunk["chunk_id"] in {
+                            item.get("chunk_id"),
+                            *item.get("chunk_ids", []),
+                        }
+                    ]
+                    if not evidence or not target_evidence:
+                        continue
                     key = (source_name.casefold(), target_name.casefold(), relationship_type)
                     if key in seen:
                         continue
@@ -229,54 +275,6 @@ class MockProvider(LLMProvider):
                         "classification": "explicit",
                         "explanation": match.group(0),
                         "confidence": 0.95,
-                        "evidence": [evidence],
+                        "evidence": evidence + target_evidence,
                     })
-            for source, target in zip(chunk_concepts, chunk_concepts[1:]):
-                key = (
-                    source["canonical_name"].casefold(),
-                    target["canonical_name"].casefold(),
-                    "related_to",
-                )
-                if key in seen:
-                    continue
-                seen.add(key)
-                evidence = source["evidence"][0]
-                relationships.append({
-                    "source": source["canonical_name"],
-                    "target": target["canonical_name"],
-                    "type": "related_to",
-                    "classification": "inferred",
-                    "explanation": "The concepts appear together in the same source chunk.",
-                    "confidence": 0.65,
-                    "evidence": [evidence],
-                })
-        concept_by_document = {}
-        for concept in concepts:
-            for evidence in concept.get("evidence", []):
-                concept_by_document.setdefault(evidence["document_id"], []).append(concept)
-        document_ids = list(concept_by_document)
-        for source_document_index, source_document in enumerate(document_ids):
-            for target_document in document_ids[source_document_index + 1:]:
-                source_concept = concept_by_document[source_document][0]
-                target_concept = concept_by_document[target_document][0]
-                key = (
-                    source_concept["canonical_name"].casefold(),
-                    target_concept["canonical_name"].casefold(),
-                    "related_to",
-                )
-                if key in seen:
-                    continue
-                seen.add(key)
-                relationships.append({
-                    "source": source_concept["canonical_name"],
-                    "target": target_concept["canonical_name"],
-                    "type": "related_to",
-                    "classification": "inferred",
-                    "explanation": "The concepts appear in different source documents.",
-                    "confidence": 0.55,
-                    "evidence": [
-                        source_concept["evidence"][0],
-                        target_concept["evidence"][0],
-                    ],
-                })
         return {"relationships": relationships}

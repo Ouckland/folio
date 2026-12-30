@@ -81,6 +81,13 @@
           "type": "string",
           "maxLength": 500
         },
+        "section_path": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
         "line_number": {
           "type": "integer",
           "minimum": 1
@@ -128,6 +135,13 @@
           "type": "string",
           "maxLength": 500
         },
+        "section_path": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
         "filename": {
           "type": "string",
           "maxLength": 1000
@@ -135,6 +149,13 @@
         "chunk_id": {
           "type": "string",
           "maxLength": 255
+        },
+        "chunk_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 255
+          }
         },
         "block_id": {
           "type": "string",
@@ -264,12 +285,26 @@
           "type": "string",
           "maxLength": 255
         },
+        "chunk_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 255
+          }
+        },
         "block_id": {
           "type": "string",
           "maxLength": 255
         },
         "original_location": {
           "$ref": "#/$defs/sourceLocation"
+        },
+        "section_path": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 500
+          }
         }
       }
     },

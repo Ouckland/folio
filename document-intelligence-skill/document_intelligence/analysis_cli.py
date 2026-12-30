@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 from .graph_builder import build_graph
+from .graph_integrity import validate_graph_integrity
 from .providers import MockProvider, OpenAICompatibleProvider, ProviderError
 from .semantic import analyze_chunks
 
@@ -48,6 +49,15 @@ def main(argv=None):
             max_chunks=args.max_chunks,
         )
         graph = build_graph(chunk_output, analysis, provider.name)
+        integrity_errors = validate_graph_integrity(graph)
+        if integrity_errors:
+            raise ValueError(
+                "Generated graph failed semantic integrity validation: "
+                + "; ".join(
+                    f"{error['code']}:{error.get('node_id') or error.get('relationship_id') or ''}"
+                    for error in integrity_errors[:10]
+                )
+            )
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(
             json.dumps(graph, indent=2 if args.pretty else None, ensure_ascii=False) + "\n",

@@ -18,6 +18,7 @@ from .service import ExtractionService, extract_directory
 from .providers import LLMProvider, MockProvider, OpenAICompatibleProvider, ProviderError
 from .semantic import analyze_chunks
 from .graph_builder import build_graph
+from .graph_integrity import validate_graph_integrity
 
 __all__ = [
     "DiscoveryReport",
@@ -38,4 +39,5 @@ __all__ = [
     "ProviderError",
     "analyze_chunks",
     "build_graph",
+    "validate_graph_integrity",
 ]

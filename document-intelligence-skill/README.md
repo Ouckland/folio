@@ -106,6 +106,27 @@ The analyzer:
 - Generates a Phase 1-compatible knowledge graph.
 - Writes progress to `--progress-file` and resumes completed chunks with `--resume`.
 
+## Semantic quality and graph integrity
+
+Phase 3.1 adds a separate semantic graph-integrity validation pass after JSON Schema validation.
+
+Structural validation confirms the graph follows the Phase 1 JSON Schema. Semantic integrity validation checks:
+
+- Duplicate node IDs.
+- Duplicate relationship IDs.
+- Missing relationship endpoints.
+- Self-referential relationships.
+- Duplicate relationships.
+- Empty concept definitions.
+- Invalid confidence values.
+- Evidence pointing to nonexistent documents.
+- Missing evidence locations.
+- Weak generic inferred explanations.
+
+The mock provider remains deterministic and offline. It extracts definitions and action statements from explanatory text, rejects heading-only concepts and isolated fragments, preserves source evidence, deduplicates overlap evidence, and generates explicit relationships from statements such as `requires`, `strengthens`, `schedules`, `determines`, and `can be combined with`.
+
+The mock provider does not hardcode sample-document concepts. It uses generic deterministic linguistic rules and source-text evidence.
+
 ## Supported formats
 
 - PDF: page-level boundaries; pypdf text extraction; scanned PDF OCR is not supported.

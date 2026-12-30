@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from document_intelligence.graph_builder import build_graph
+from document_intelligence.graph_integrity import validate_graph_integrity
 from document_intelligence.providers import MockProvider, OpenAICompatibleProvider, ProviderError
 from document_intelligence.semantic import analyze_chunks
 
@@ -62,6 +63,46 @@ def test_mock_provider_extracts_grounded_concept():
     assert concept["definition"]
     assert concept["evidence"][0]["document_id"] == "doc:test"
     assert concept["evidence"][0]["block_id"] == "doc:test:block:0"
+
+
+def test_evidence_section_path_is_preserved_in_generated_graph():
+    payload = chunk_output()
+    payload["documents"][0]["chunks"][0]["source_blocks"][0]["section_path"] = [
+        "Learning Techniques",
+        "Active Recall",
+    ]
+    payload["documents"][0]["chunks"][0]["source_blocks"][0]["location"]["section_path"] = [
+        "Learning Techniques",
+        "Active Recall",
+    ]
+    analysis = analyze_chunks(payload, MockProvider())
+    graph = build_graph(payload, analysis, "mock")
+    evidence = graph["relationships"][0]["evidence"][0]
+    assert evidence["section_path"] == ["Learning Techniques", "Active Recall"]
+    assert evidence["location"]["section_path"] == [
+        "Learning Techniques",
+        "Active Recall",
+    ]
+
+
+def test_section_node_id_is_bounded_for_long_section_paths():
+    payload = chunk_output()
+    payload["documents"][0]["chunks"][0]["source_blocks"][0]["section_path"] = [
+        "A" * 480,
+        "Active Recall",
+    ]
+    payload["documents"][0]["chunks"][0]["source_blocks"][0]["location"]["section_path"] = (
+        payload["documents"][0]["chunks"][0]["source_blocks"][0]["section_path"]
+    )
+    analysis = analyze_chunks(payload, MockProvider())
+    graph = build_graph(payload, analysis, "mock")
+    section_nodes = [
+        node
+        for node in graph["nodes"]
+        if node["type"] == "section"
+    ]
+    assert section_nodes
+    assert all(len(node["id"]) <= 255 for node in section_nodes)
 
 
 def test_invalid_evidence_is_rejected():
@@ -213,7 +254,9 @@ def test_cross_document_mock_relationship_has_both_evidence_items():
     second["chunks"][0]["chunk_id"] = "chunk:second"
     second["chunks"][0]["source_block_ids"] = ["doc:second:block:0"]
     second["chunks"][0]["source_blocks"][0]["block_id"] = "doc:second:block:0"
-    second["chunks"][0]["source_blocks"][0]["text"] = "Spaced repetition is reviewing information over time."
+    second["chunks"][0]["source_blocks"][0]["text"] = (
+        "Active recall can be combined with spaced repetition."
+    )
     second["chunks"][0]["content"] = second["chunks"][0]["source_blocks"][0]["text"]
     payload["documents"].append(second)
 
@@ -221,11 +264,108 @@ def test_cross_document_mock_relationship_has_both_evidence_items():
     cross_document = [
         relationship
         for relationship in analysis["relationships"]
-        if relationship["classification"] == "inferred"
-        and len(relationship["evidence"]) == 2
+        if relationship["classification"] == "explicit"
+        and relationship["source"].casefold() == "active recall"
+        and relationship["target"].casefold() == "spaced repetition"
     ]
     assert cross_document
-    assert {
-        evidence["document_id"]
-        for evidence in cross_document[0]["evidence"]
-    } == {"doc:test", "doc:second"}
+    assert cross_document[0]["evidence"][0]["document_id"] == "doc:second"
+
+
+def test_mock_provider_rejects_heading_only_concepts():
+    payload = chunk_output()
+    source = payload["documents"][0]["chunks"][0]["source_blocks"][0]
+    source["kind"] = "heading"
+    source["text"] = "Their Relationship"
+    payload["documents"][0]["chunks"][0]["content"] = "Their Relationship"
+    analysis = analyze_chunks(payload, MockProvider())
+    assert all(
+        concept["canonical_name"] != "Their Relationship"
+        for concept in analysis["concepts"]
+    )
+
+
+def test_mock_provider_rejects_isolated_word_fragments():
+    payload = chunk_output()
+    payload["documents"][0]["chunks"][0]["content"] = "Active recall is retrieving information."
+    payload["documents"][0]["chunks"][0]["source_blocks"][0]["text"] = (
+        payload["documents"][0]["chunks"][0]["content"]
+    )
+    analysis = analyze_chunks(payload, MockProvider())
+    assert all(
+        concept["canonical_name"] not in {"Active", "Spaced"}
+        for concept in analysis["concepts"]
+    )
+
+
+def test_graph_integrity_rejects_self_relationship_and_empty_definition():
+    analysis = analyze_chunks(chunk_output(), MockProvider())
+    graph = build_graph(chunk_output(), analysis, "mock")
+    graph["relationships"][0]["source"] = graph["relationships"][0]["target"]
+    concept_node = next(node for node in graph["nodes"] if node["type"] == "concept")
+    concept_node["properties"]["definition"] = ""
+    errors = validate_graph_integrity(graph)
+    assert "self_relationship" in {error["code"] for error in errors}
+    assert "empty_concept_definition" in {error["code"] for error in errors}
+
+
+def test_self_relationship_is_rejected_by_semantic_analysis():
+    class SelfRelationshipProvider:
+        name = "self"
+
+        def generate(self, prompt, response_schema=None):
+            payload = json.loads(prompt)
+            if payload["task"] == "concept_extraction":
+                return {
+                    "concepts": [{
+                        "canonical_name": "Active recall",
+                        "description": "A concept.",
+                        "definition": "Retrieving information from memory.",
+                        "aliases": [],
+                        "category": "technical_term",
+                        "confidence": 0.9,
+                        "evidence": [{
+                            "document_id": "doc:test",
+                            "filename": "test.txt",
+                            "chunk_id": "chunk:test",
+                            "block_id": "doc:test:block:0",
+                            "location": {"type": "line", "line_number": 1},
+                            "excerpt": "Active recall",
+                        }],
+                    }],
+                }
+            return {
+                "relationships": [{
+                    "source": "Active recall",
+                    "target": "Active recall",
+                    "type": "related_to",
+                    "classification": "inferred",
+                    "explanation": "A defensible explanation for a relationship.",
+                    "confidence": 0.8,
+                    "evidence": [{
+                        "document_id": "doc:test",
+                        "filename": "test.txt",
+                        "chunk_id": "chunk:test",
+                        "block_id": "doc:test:block:0",
+                        "location": {"type": "line", "line_number": 1},
+                        "excerpt": "Active recall",
+                    }],
+                }],
+            }
+
+    analysis = analyze_chunks(chunk_output(), SelfRelationshipProvider())
+    assert analysis["relationships"] == []
+
+
+def test_evidence_deduplicates_overlapping_chunk_ids():
+    payload = chunk_output()
+    overlap = json.loads(json.dumps(payload["documents"][0]["chunks"][0]))
+    overlap["chunk_id"] = "chunk:overlap"
+    payload["documents"][0]["chunks"].append(overlap)
+    analysis = analyze_chunks(payload, MockProvider())
+    concept = analysis["concepts"][0]
+    assert len(concept["evidence"]) == 1
+    assert set(concept["evidence"][0]["chunk_ids"]) == {
+        "chunk:test",
+        "chunk:overlap",
+    }

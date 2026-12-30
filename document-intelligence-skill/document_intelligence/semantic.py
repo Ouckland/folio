@@ -36,6 +36,7 @@ def _source_ref(evidence):
     if evidence.get("excerpt"):
         ref["excerpt"] = evidence["excerpt"]
     if evidence.get("section_path"):
+        ref["section_path"] = list(evidence["section_path"])
         ref["heading"] = evidence["section_path"][-1]
     return ref
 
@@ -79,6 +80,9 @@ def _validate_evidence(evidence, chunk_index):
         return False
     location = evidence.get("location")
     if location != source.get("location"):
+        return False
+    section_path = evidence.get("section_path")
+    if section_path is not None and section_path != source.get("section_path", []):
         return False
     return True
 
@@ -187,6 +191,32 @@ def _deduplicate(concepts):
     return merged, possible_matches
 
 
+def _deduplicate_evidence(evidence_items):
+    deduplicated = []
+    seen = {}
+    for evidence in evidence_items:
+        key = (
+            evidence.get("document_id"),
+            evidence.get("filename"),
+            evidence.get("block_id"),
+            json.dumps(evidence.get("location", {}), sort_keys=True),
+            evidence.get("excerpt", ""),
+        )
+        if key in seen:
+            existing = seen[key]
+            chunk_ids = existing.setdefault("chunk_ids", [])
+            if existing.get("chunk_id") and existing["chunk_id"] not in chunk_ids:
+                chunk_ids.append(existing["chunk_id"])
+            if evidence.get("chunk_id") and evidence["chunk_id"] not in chunk_ids:
+                chunk_ids.append(evidence["chunk_id"])
+            existing["chunk_id"] = chunk_ids[0] if chunk_ids else existing.get("chunk_id")
+            continue
+        copied = dict(evidence)
+        seen[key] = copied
+        deduplicated.append(copied)
+    return deduplicated
+
+
 def _provider_prompt(task, chunks, concepts=None):
     payload = {
         "task": task,
@@ -279,10 +309,12 @@ def analyze_chunks(
                 "aliases": concept.get("aliases", []),
                 "category": concept.get("category", "concept"),
                 "confidence": float(concept.get("confidence", 0.5)),
-                "evidence": evidence,
+                "evidence": _deduplicate_evidence(evidence),
             })
 
     concepts, possible_matches = _deduplicate(concepts)
+    for concept in concepts:
+        concept["evidence"] = _deduplicate_evidence(concept["evidence"])
     concept_by_name = {
         concept["canonical_name"].casefold(): concept
         for concept in concepts
@@ -328,7 +360,13 @@ def analyze_chunks(
             for item in relationship.get("evidence", [])
             if _validate_evidence(item, chunk_index)
         ]
-        if not source or not target or relationship_type not in RELATIONSHIP_TYPES or not evidence:
+        if (
+            not source
+            or not target
+            or source["canonical_name"].casefold() == target["canonical_name"].casefold()
+            or relationship_type not in RELATIONSHIP_TYPES
+            or not evidence
+        ):
             continue
         key = (
             source["canonical_name"].casefold(),
@@ -345,7 +383,7 @@ def analyze_chunks(
             "classification": relationship.get("classification", "inferred"),
             "explanation": relationship.get("explanation", ""),
             "confidence": float(relationship.get("confidence", 0.5)),
-            "evidence": evidence,
+            "evidence": _deduplicate_evidence(evidence),
         })
     return {
         "concepts": concepts,

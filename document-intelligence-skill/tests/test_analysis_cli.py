@@ -62,3 +62,23 @@ def test_analysis_cli_mock_provider_generates_valid_graph(tmp_path):
     graph = json.loads(output_path.read_text(encoding="utf-8"))
     assert graph["schema_version"] == "1.0.0"
     assert graph["documents"][0]["document_id"] == "doc:test"
+
+
+def test_analysis_cli_rejects_structurally_invalid_empty_collection(tmp_path):
+    input_path = tmp_path / "chunks.json"
+    output_path = tmp_path / "graph.json"
+    input_path.write_text(json.dumps({
+        "schema_version": "2.1.0",
+        "input_schema_version": "2.0.0",
+        "chunking_config": {},
+        "documents": [],
+        "warnings": [],
+    }), encoding="utf-8")
+    exit_code = main([
+        str(input_path),
+        "--provider",
+        "mock",
+        "--output",
+        str(output_path),
+    ])
+    assert exit_code == 1

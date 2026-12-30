@@ -56,6 +56,15 @@ The chunker accepts the version `2.0.0` extraction package and never modifies it
 
 The provider receives only chunk content and source metadata. Evidence is verified against chunk source block IDs and source text before concepts or relationships are accepted.
 
+## Phase 3.1 semantic quality components
+
+- `document_intelligence/providers.py`: Deterministic mock concept/action extraction, heading-only rejection, explicit explanatory-paragraph relationship extraction, and overlap-aware evidence.
+- `document_intelligence/semantic.py`: Evidence deduplication across overlapping chunks, chunk-ID preservation, self-relationship rejection, and source validation.
+- `document_intelligence/graph_integrity.py`: Separate semantic graph-integrity validation for duplicate IDs, invalid endpoints, self-links, duplicate relationships, empty definitions, invalid confidence, missing evidence locations, and nonexistent evidence documents.
+- `document_intelligence/analysis_cli.py`: Runs structural JSON Schema validation in `build_graph`, then semantic integrity validation before writing output.
+
+Structural schema validation and semantic integrity validation are separate checks. Schema validation ensures the JSON contract. Integrity validation ensures generated graph semantics and references are internally consistent.
+
 ## Graph boundary
 
 The JSON knowledge graph is the stable interface. Folio integration will eventually use a separate adapter to translate graph data into Folio's existing structures. The skill will not know about Folio's database representation.

@@ -27,8 +27,9 @@ def _source_ref(evidence):
     if evidence.get("excerpt"):
         ref["excerpt"] = evidence["excerpt"]
     if evidence.get("section_path"):
+        ref["section_path"] = list(evidence["section_path"])
         ref["heading"] = evidence["section_path"][-1]
-    for key in ("filename", "chunk_id", "block_id"):
+    for key in ("filename", "chunk_id", "chunk_ids", "block_id"):
         if evidence.get(key):
             ref[key] = evidence[key]
     if evidence.get("original_location"):
@@ -43,11 +44,13 @@ def _evidence(evidence, classification):
         "excerpt": evidence.get("excerpt", ""),
         "supports": classification,
     }
-    for key in ("filename", "chunk_id", "block_id"):
+    for key in ("filename", "chunk_id", "chunk_ids", "block_id"):
         if evidence.get(key):
             item[key] = evidence[key]
     if evidence.get("original_location"):
         item["original_location"] = evidence["original_location"]
+    if evidence.get("section_path"):
+        item["section_path"] = list(evidence["section_path"])
     return item
 
 
@@ -98,7 +101,17 @@ def build_graph(chunk_output, analysis, provider_name="mock", title="Document kn
                 key = (metadata["document_id"], tuple(section_path))
                 if key in section_ids:
                     continue
-                section_id = f"section:{_slug(metadata['document_id'])}-{_slug('-'.join(section_path))}"
+                section_identity = "|".join([
+                    metadata["document_id"],
+                    *section_path,
+                ])
+                section_digest = hashlib.sha256(
+                    section_identity.encode("utf-8")
+                ).hexdigest()[:16]
+                section_id = (
+                    f"section:{_slug(metadata['document_id'])}-"
+                    f"{_slug(section_path[-1])}-{section_digest}"
+                )
                 section_ids[key] = section_id
                 nodes.append({
                     "id": section_id,
