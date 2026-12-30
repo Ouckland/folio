@@ -74,6 +74,38 @@ Chunking:
 - Never modifies the normalized extraction input.
 - Reports empty documents and oversized/overlap warnings.
 
+## Generate a knowledge graph
+
+```powershell
+.\.venv\Scripts\python.exe scripts\analyze_documents.py chunk-output.json --provider mock --output knowledge-graph.json --pretty
+```
+
+The mock provider works offline and deterministically extracts definitions, headings, concepts, and relationships from supplied chunks. It is intended for testing and offline evaluation.
+
+For a real OpenAI-compatible endpoint:
+
+```powershell
+$env:DOCUMENT_INTELLIGENCE_API_KEY = "your-api-key"
+$env:DOCUMENT_INTELLIGENCE_MODEL = "gpt-4o-mini"
+$env:DOCUMENT_INTELLIGENCE_BASE_URL = "https://api.openai.com/v1"
+.\.venv\Scripts\python.exe scripts\analyze_documents.py chunk-output.json --provider openai --output knowledge-graph.json --pretty
+```
+
+The real provider uses the OpenAI-compatible `/chat/completions` endpoint. `DOCUMENT_INTELLIGENCE_API_KEY` is required. The model, base URL, timeout, and retries are configurable through environment variables or CLI options.
+
+External transmission requires explicit user/provider configuration. Document content is sent to the configured endpoint only when `--provider openai` is selected.
+
+The analyzer:
+
+- Processes chunks independently.
+- Validates provider JSON responses.
+- Rejects evidence that cannot be verified against chunk block IDs and source text.
+- Deduplicates exact labels and aliases.
+- Records ambiguous possible matches without automatically merging them.
+- Distinguishes explicit and inferred relationships.
+- Generates a Phase 1-compatible knowledge graph.
+- Writes progress to `--progress-file` and resumes completed chunks with `--resume`.
+
 ## Supported formats
 
 - PDF: page-level boundaries; pypdf text extraction; scanned PDF OCR is not supported.

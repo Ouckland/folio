@@ -47,6 +47,15 @@ The normalized extraction representation is independent of file format. Later se
 
 The chunker accepts the version `2.0.0` extraction package and never modifies it. Every chunk retains original block IDs, original locations, section paths, document metadata, chunk ordering, and processing warnings.
 
+## Phase 3 components
+
+- `document_intelligence/providers.py`: Replaceable LLM provider interface, deterministic offline mock provider, and OpenAI-compatible real provider with timeout/retry/error normalization.
+- `document_intelligence/semantic.py`: Chunk analysis, concept extraction response validation, exact/alias deduplication, ambiguous-match reporting, relationship discovery, evidence validation, and resumable progress.
+- `document_intelligence/graph_builder.py`: Phase 1 schema-compatible document, section, concept, document-to-concept, and concept-to-concept graph construction.
+- `document_intelligence/analysis_cli.py` and `scripts/analyze_documents.py`: Semantic analysis CLI, provider configuration, progress/resume, and graph output.
+
+The provider receives only chunk content and source metadata. Evidence is verified against chunk source block IDs and source text before concepts or relationships are accepted.
+
 ## Graph boundary
 
 The JSON knowledge graph is the stable interface. Folio integration will eventually use a separate adapter to translate graph data into Folio's existing structures. The skill will not know about Folio's database representation.

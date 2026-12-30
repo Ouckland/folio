@@ -63,7 +63,7 @@ def _stable_chunk_id(document_id, index, source_block_ids):
     return f"chunk:{digest}"
 
 
-def _source_ref(block, segment_index=None, segment_count=None):
+def _source_ref(block, segment_index=None, segment_count=None, segment_text=None):
     ref = {
         "block_id": block["block_id"],
         "block_index": block["block_index"],
@@ -72,6 +72,7 @@ def _source_ref(block, segment_index=None, segment_count=None):
         "section_path": block.get("section_path", []),
         "heading_level": block.get("heading_level"),
         "order": block.get("order", block["block_index"]),
+        "text": segment_text if segment_text is not None else block.get("text", ""),
     }
     if segment_index is not None:
         ref["segment_index"] = segment_index
@@ -197,6 +198,7 @@ def _build_base_chunks(document, config, estimator, warnings):
                     block,
                     segment_index=segment_index,
                     segment_count=len(segments),
+                    segment_text=segment,
                 )
                 chunks.append({
                     "content": segment,

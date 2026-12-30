@@ -127,6 +127,21 @@
         "heading": {
           "type": "string",
           "maxLength": 500
+        },
+        "filename": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "chunk_id": {
+          "type": "string",
+          "maxLength": 255
+        },
+        "block_id": {
+          "type": "string",
+          "maxLength": 255
+        },
+        "original_location": {
+          "$ref": "#/$defs/sourceLocation"
         }
       }
     },
@@ -240,6 +255,21 @@
         "supports": {
           "type": "string",
           "enum": ["explicit", "inferred"]
+        },
+        "filename": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "chunk_id": {
+          "type": "string",
+          "maxLength": 255
+        },
+        "block_id": {
+          "type": "string",
+          "maxLength": 255
+        },
+        "original_location": {
+          "$ref": "#/$defs/sourceLocation"
         }
       }
     },
@@ -277,7 +307,11 @@
             "extends",
             "causes",
             "includes",
-            "prerequisite_for"
+            "prerequisite_for",
+            "part_of",
+            "similar_to",
+            "implements",
+            "requires"
           ]
         },
         "classification": {
@@ -393,6 +427,10 @@
               },
               "document_id": {
                 "$ref": "#/$defs/documentIdentifier"
+              },
+              "chunk_id": {
+                "type": "string",
+                "maxLength": 255
               }
             }
           }

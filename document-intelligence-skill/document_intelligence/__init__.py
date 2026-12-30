@@ -15,6 +15,9 @@ from .chunking import (
     chunk_extraction_output,
 )
 from .service import ExtractionService, extract_directory
+from .providers import LLMProvider, MockProvider, OpenAICompatibleProvider, ProviderError
+from .semantic import analyze_chunks
+from .graph_builder import build_graph
 
 __all__ = [
     "DiscoveryReport",
@@ -29,4 +32,10 @@ __all__ = [
     "chunk_extraction_output",
     "ExtractionService",
     "extract_directory",
+    "LLMProvider",
+    "MockProvider",
+    "OpenAICompatibleProvider",
+    "ProviderError",
+    "analyze_chunks",
+    "build_graph",
 ]

@@ -1,0 +1,282 @@
+import json
+import os
+import time
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from difflib import SequenceMatcher
+from urllib.parse import urljoin
+
+
+class ProviderError(Exception):
+    pass
+
+
+class LLMProvider:
+    name = "base"
+
+    def generate(self, prompt, response_schema=None):
+        raise NotImplementedError
+
+
+@dataclass
+class OpenAICompatibleProvider(LLMProvider):
+    name = "openai"
+    api_key: str = ""
+    model: str = "gpt-4o-mini"
+    base_url: str = "https://api.openai.com/v1"
+    timeout: int = 60
+    retries: int = 2
+
+    @classmethod
+    def from_environment(cls, model=None, base_url=None, api_key_env="DOCUMENT_INTELLIGENCE_API_KEY"):
+        api_key = os.getenv(api_key_env, "").strip()
+        if not api_key:
+            raise ProviderError(
+                f"Set {api_key_env} to use the real LLM provider."
+            )
+        return cls(
+            api_key=api_key,
+            model=model or os.getenv("DOCUMENT_INTELLIGENCE_MODEL", "gpt-4o-mini"),
+            base_url=base_url or os.getenv(
+                "DOCUMENT_INTELLIGENCE_BASE_URL",
+                "https://api.openai.com/v1",
+            ),
+            timeout=int(os.getenv("DOCUMENT_INTELLIGENCE_TIMEOUT", "60")),
+            retries=int(os.getenv("DOCUMENT_INTELLIGENCE_RETRIES", "2")),
+        )
+
+    def generate(self, prompt, response_schema=None):
+        endpoint = urljoin(self.base_url.rstrip("/") + "/", "chat/completions")
+        payload = {
+            "model": self.model,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": (
+                        "Return only valid JSON. Never invent source evidence. "
+                        "Use evidence from the supplied chunks."
+                    ),
+                },
+                {"role": "user", "content": prompt},
+            ],
+            "temperature": 0,
+            "response_format": {"type": "json_object"},
+        }
+        request = urllib.request.Request(
+            endpoint,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        last_error = None
+        for attempt in range(self.retries + 1):
+            try:
+                with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                    body = json.loads(response.read().decode("utf-8"))
+                content = body["choices"][0]["message"]["content"]
+                return json.loads(content)
+            except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, OSError) as error:
+                last_error = error
+                if attempt < self.retries:
+                    time.sleep(0.25 * (attempt + 1))
+                    continue
+                raise ProviderError(f"LLM request failed: {error}") from error
+            except (json.JSONDecodeError, KeyError, IndexError, TypeError) as error:
+                raise ProviderError(f"LLM returned malformed JSON: {error}") from error
+        raise ProviderError(f"LLM request failed: {last_error}")
+
+
+class MockProvider(LLMProvider):
+    name = "mock"
+
+    def generate(self, prompt, response_schema=None):
+        payload = json.loads(prompt)
+        task = payload.get("task")
+        chunks = payload.get("chunks", [])
+        if task == "concept_extraction":
+            return self._concepts(chunks)
+        if task == "relationship_discovery":
+            return self._relationships(payload.get("concepts", []), chunks)
+        raise ProviderError("Mock provider received an unsupported task.")
+
+    def _concepts(self, chunks):
+        concepts = []
+        seen = set()
+        for chunk in chunks:
+            content = chunk.get("content", "")
+            for source in chunk.get("source_blocks", []):
+                if source.get("kind") == "heading":
+                    name = source.get("text") or source.get("heading") or ""
+                    if name:
+                        evidence = self._evidence_for_excerpt(chunk, name)
+                        if not evidence:
+                            continue
+                        self._add_concept(
+                            concepts,
+                            seen,
+                            name,
+                            "topic",
+                            "",
+                            evidence,
+                            chunk,
+                        )
+            for match in __import__("re").finditer(
+                r"\b([A-Z][A-Za-z0-9-]*(?:\s+[a-z][A-Za-z0-9-]*){0,3})\s+(?:is|means|refers to)\s+([^.!?]{10,180}[.!?])",
+                content,
+            ):
+                name, definition = match.group(1), match.group(2).strip()
+                evidence = self._evidence_for_excerpt(chunk, definition)
+                if evidence:
+                    self._add_concept(
+                        concepts,
+                        seen,
+                        name,
+                        "technical_term",
+                        definition,
+                        evidence,
+                        chunk,
+                    )
+            for match in __import__("re").finditer(
+                r"\b([A-Z][A-Za-z0-9-]*(?:\s+[A-Z][A-Za-z0-9-]*){0,2})\b",
+                content,
+            ):
+                name = match.group(1)
+                if len(name) < 4 or name.lower() in {"the", "this", "that", "chapter"}:
+                    continue
+                evidence = self._evidence_for_excerpt(chunk, name)
+                if evidence:
+                    self._add_concept(
+                        concepts,
+                        seen,
+                        name,
+                        "named_entity",
+                        "",
+                        evidence,
+                        chunk,
+                    )
+        return {"concepts": concepts}
+
+    def _add_concept(self, concepts, seen, name, category, definition, evidence, chunk):
+        key = name.strip().casefold()
+        if key in seen:
+            return
+        seen.add(key)
+        concepts.append({
+            "canonical_name": name.strip(),
+            "description": definition or f"Concept discussed in {chunk['document_metadata']['filename']}.",
+            "definition": definition,
+            "aliases": [],
+            "category": category,
+            "confidence": 0.9 if definition else 0.7,
+            "evidence": evidence,
+        })
+
+    def _evidence_for_excerpt(self, chunk, excerpt):
+        for source in chunk.get("source_blocks", []):
+            text = source.get("text", "")
+            if excerpt and excerpt in text:
+                return [{
+                    "document_id": chunk["document_metadata"]["document_id"],
+                    "filename": chunk["document_metadata"]["filename"],
+                    "chunk_id": chunk["chunk_id"],
+                    "block_id": source["block_id"],
+                    "location": source["location"],
+                    "section_path": source.get("section_path", []),
+                    "excerpt": excerpt,
+                }]
+        return []
+
+    def _relationships(self, concepts, chunks):
+        relationships = []
+        seen = set()
+        by_chunk = {}
+        for concept in concepts:
+            for evidence in concept.get("evidence", []):
+                by_chunk.setdefault(evidence["chunk_id"], []).append(concept)
+        for chunk in chunks:
+            chunk_concepts = by_chunk.get(chunk["chunk_id"], [])
+            content = chunk.get("content", "")
+            explicit_patterns = [
+                (r"([A-Za-z][A-Za-z0-9 -]{1,40})\s+depends on\s+([A-Za-z][A-Za-z0-9 -]{1,40})", "depends_on"),
+                (r"([A-Za-z][A-Za-z0-9 -]{1,40})\s+requires\s+([A-Za-z][A-Za-z0-9 -]{1,40})", "requires"),
+                (r"([A-Za-z][A-Za-z0-9 -]{1,40})\s+causes\s+([A-Za-z][A-Za-z0-9 -]{1,40})", "causes"),
+                (r"([A-Za-z][A-Za-z0-9 -]{1,40})\s+contradicts\s+([A-Za-z][A-Za-z0-9 -]{1,40})", "contradicts"),
+                (r"([A-Za-z][A-Za-z0-9 -]{1,40})\s+explains\s+([A-Za-z][A-Za-z0-9 -]{1,40})", "explains"),
+                (r"([A-Za-z][A-Za-z0-9 -]{1,40})\s+extends\s+([A-Za-z][A-Za-z0-9 -]{1,40})", "extends"),
+                (r"([A-Za-z][A-Za-z0-9 -]{1,40})\s+is an example of\s+([A-Za-z][A-Za-z0-9 -]{1,40})", "example_of"),
+            ]
+            for pattern, relationship_type in explicit_patterns:
+                for match in __import__("re").finditer(pattern, content, __import__("re").I):
+                    source_name = match.group(1).strip()
+                    target_name = match.group(2).strip()
+                    source = next((c for c in chunk_concepts if c["canonical_name"].casefold() == source_name.casefold()), None)
+                    target = next((c for c in chunk_concepts if c["canonical_name"].casefold() == target_name.casefold()), None)
+                    if not source or not target:
+                        continue
+                    evidence = source["evidence"][0]
+                    key = (source_name.casefold(), target_name.casefold(), relationship_type)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    relationships.append({
+                        "source": source["canonical_name"],
+                        "target": target["canonical_name"],
+                        "type": relationship_type,
+                        "classification": "explicit",
+                        "explanation": match.group(0),
+                        "confidence": 0.95,
+                        "evidence": [evidence],
+                    })
+            for source, target in zip(chunk_concepts, chunk_concepts[1:]):
+                key = (
+                    source["canonical_name"].casefold(),
+                    target["canonical_name"].casefold(),
+                    "related_to",
+                )
+                if key in seen:
+                    continue
+                seen.add(key)
+                evidence = source["evidence"][0]
+                relationships.append({
+                    "source": source["canonical_name"],
+                    "target": target["canonical_name"],
+                    "type": "related_to",
+                    "classification": "inferred",
+                    "explanation": "The concepts appear together in the same source chunk.",
+                    "confidence": 0.65,
+                    "evidence": [evidence],
+                })
+        concept_by_document = {}
+        for concept in concepts:
+            for evidence in concept.get("evidence", []):
+                concept_by_document.setdefault(evidence["document_id"], []).append(concept)
+        document_ids = list(concept_by_document)
+        for source_document_index, source_document in enumerate(document_ids):
+            for target_document in document_ids[source_document_index + 1:]:
+                source_concept = concept_by_document[source_document][0]
+                target_concept = concept_by_document[target_document][0]
+                key = (
+                    source_concept["canonical_name"].casefold(),
+                    target_concept["canonical_name"].casefold(),
+                    "related_to",
+                )
+                if key in seen:
+                    continue
+                seen.add(key)
+                relationships.append({
+                    "source": source_concept["canonical_name"],
+                    "target": target_concept["canonical_name"],
+                    "type": "related_to",
+                    "classification": "inferred",
+                    "explanation": "The concepts appear in different source documents.",
+                    "confidence": 0.55,
+                    "evidence": [
+                        source_concept["evidence"][0],
+                        target_concept["evidence"][0],
+                    ],
+                })
+        return {"relationships": relationships}
