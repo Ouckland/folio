@@ -55,6 +55,25 @@ The output contains:
 - Ordered normalized blocks.
 - Page, line, section, heading, and section-path source locations.
 
+## Chunk extraction output
+
+```powershell
+.\.venv\Scripts\python.exe scripts\chunk_documents.py extraction-output.json --output chunk-output.json --max-tokens 1200 --overlap-tokens 120 --pretty
+```
+
+The chunker accepts the version `2.0.0` extraction JSON, creates deterministic version `2.1.0` chunk JSON, and preserves original block IDs and source locations.
+
+The character-based token estimator is a fallback only. It estimates one token per four characters by default and is intentionally replaceable through the `TokenEstimator` interface. Provider-specific tokenizers can be supplied through Python API usage later.
+
+Chunking:
+
+- Groups consecutive blocks at paragraph/section/page boundaries.
+- Does not split normal blocks.
+- Splits oversized blocks into traceable segments.
+- Applies configurable block-level overlap.
+- Never modifies the normalized extraction input.
+- Reports empty documents and oversized/overlap warnings.
+
 ## Supported formats
 
 - PDF: page-level boundaries; pypdf text extraction; scanned PDF OCR is not supported.

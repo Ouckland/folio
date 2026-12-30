@@ -140,7 +140,6 @@ def test_corrupted_pdf_and_docx_fail_without_crashing_batch(tmp_path):
         document.filename == "good.txt" and document.status == "completed"
         for document in result.documents
     )
-    assert result.summary if False else True
 
 
 def test_missing_source_file_returns_failed_extraction(tmp_path):

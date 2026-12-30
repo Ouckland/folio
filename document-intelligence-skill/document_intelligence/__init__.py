@@ -6,6 +6,14 @@ from .models import (
     ExtractionDocument,
     ExtractionResult,
 )
+from .chunking import (
+    CHUNKING_SCHEMA_VERSION,
+    CharacterTokenEstimator,
+    ChunkingConfig,
+    ChunkingError,
+    TokenEstimator,
+    chunk_extraction_output,
+)
 from .service import ExtractionService, extract_directory
 
 __all__ = [
@@ -13,6 +21,12 @@ __all__ = [
     "DiscoveredDocument",
     "ExtractionDocument",
     "ExtractionResult",
+    "CHUNKING_SCHEMA_VERSION",
+    "CharacterTokenEstimator",
+    "ChunkingConfig",
+    "ChunkingError",
+    "TokenEstimator",
+    "chunk_extraction_output",
     "ExtractionService",
     "extract_directory",
 ]

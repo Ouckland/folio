@@ -16,7 +16,6 @@ def test_nested_discovery_supports_formats_and_reports_unsupported(tmp_path):
 
     report = discover_directory(tmp_path)
 
-    assert report.summary if False else True
     assert len(report.documents) == 4
     assert {document.format for document in report.documents} == {
         "pdf",

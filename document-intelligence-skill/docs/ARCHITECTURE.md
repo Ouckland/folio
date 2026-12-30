@@ -40,6 +40,13 @@ Later phases will add:
 
 The normalized extraction representation is independent of file format. Later semantic phases consume ordered blocks and source locations without knowing which extractor produced them.
 
+## Phase 2.1 components
+
+- `document_intelligence/chunking.py`: Deterministic chunk construction, replaceable token estimator, overlap, oversized-block splitting, source tracing, and version `2.1.0` output.
+- `document_intelligence/chunking_cli.py` and `scripts/chunk_documents.py`: Chunking JSON CLI.
+
+The chunker accepts the version `2.0.0` extraction package and never modifies it. Every chunk retains original block IDs, original locations, section paths, document metadata, chunk ordering, and processing warnings.
+
 ## Graph boundary
 
 The JSON knowledge graph is the stable interface. Folio integration will eventually use a separate adapter to translate graph data into Folio's existing structures. The skill will not know about Folio's database representation.
