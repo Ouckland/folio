@@ -11,6 +11,8 @@ requires-python = ">=3.10"
 license = {text = "MIT"}
 dependencies = [
     "jsonschema>=4.23,<5.0",
+    "pypdf>=5.0,<7.0",
+    "python-docx>=1.1,<2.0",
 ]
 
 [project.optional-dependencies]
@@ -19,7 +21,7 @@ dev = [
 ]
 
 [tool.setuptools]
-packages = []
+packages = ["document_intelligence"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

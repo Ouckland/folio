@@ -29,6 +29,17 @@ Later phases will add:
 - Visualization.
 - Evaluation and hardening.
 
+## Phase 2 components
+
+- `document_intelligence/discovery.py`: Authorized recursive discovery, supported-format detection, SHA-256 hashing, duplicate detection, and processing reports.
+- `document_intelligence/extractors.py`: PDF, DOCX, TXT, and Markdown extractor interface implementations.
+- `document_intelligence/normalization.py`: Converts format-specific raw extraction blocks into the version `2.0.0` normalized representation.
+- `document_intelligence/models.py`: Discovery, extraction, block, result, and error models.
+- `document_intelligence/service.py`: Batch extraction with per-document error isolation.
+- `document_intelligence/cli.py` and `scripts/extract_documents.py`: JSON CLI entry point.
+
+The normalized extraction representation is independent of file format. Later semantic phases consume ordered blocks and source locations without knowing which extractor produced them.
+
 ## Graph boundary
 
 The JSON knowledge graph is the stable interface. Folio integration will eventually use a separate adapter to translate graph data into Folio's existing structures. The skill will not know about Folio's database representation.
