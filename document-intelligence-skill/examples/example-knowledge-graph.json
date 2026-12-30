@@ -1,0 +1,149 @@
+{
+  "schema_version": "1.0.0",
+  "graph_metadata": {
+    "graph_id": "graph:example-001",
+    "title": "Example connected document collection",
+    "created_at": "2026-12-30T00:00:00Z",
+    "generator": "document-intelligence-skill",
+    "generator_version": "1.0.0",
+    "language": "en",
+    "tags": ["example"]
+  },
+  "processing_metadata": {
+    "status": "completed",
+    "started_at": "2026-12-30T00:00:00Z",
+    "completed_at": "2026-12-30T00:01:00Z",
+    "input_root": "/authorized/example/documents",
+    "warnings": [],
+    "errors": []
+  },
+  "documents": [
+    {
+      "document_id": "doc:course-notes",
+      "title": "Course Notes",
+      "filename": "course-notes.pdf",
+      "format": "pdf",
+      "sha256": "b1c7d6a8036b15d6506f75ad6d3a7f983d22d2100876d6fc8913df27b9e5ed8d",
+      "page_count": 12,
+      "metadata": {}
+    },
+    {
+      "document_id": "doc:research-paper",
+      "title": "Research Paper",
+      "filename": "research-paper.docx",
+      "format": "docx",
+      "sha256": "45d110f066b7e37d7cc3fcf26761c0a17a8d4b750427fb980a4135c5d14fcfb9",
+      "metadata": {}
+    }
+  ],
+  "nodes": [
+    {
+      "id": "document:course-notes",
+      "type": "document",
+      "label": "Course Notes",
+      "properties": {
+        "document_id": "doc:course-notes"
+      },
+      "source_references": [
+        {
+          "document_id": "doc:course-notes",
+          "location": {
+            "type": "page",
+            "page_number": 1
+          },
+          "excerpt": "Course Notes"
+        }
+      ]
+    },
+    {
+      "id": "section:course-notes-introduction",
+      "type": "section",
+      "label": "Introduction",
+      "properties": {
+        "document_id": "doc:course-notes",
+        "section_title": "Introduction"
+      },
+      "source_references": [
+        {
+          "document_id": "doc:course-notes",
+          "location": {
+            "type": "section",
+            "section_title": "Introduction",
+            "page_number": 1
+          },
+          "excerpt": "This section introduces the central concept."
+        }
+      ]
+    },
+    {
+      "id": "concept:active-recall",
+      "type": "concept",
+      "label": "Active recall",
+      "properties": {
+        "definition": "Retrieving information from memory without looking at the source.",
+        "aliases": ["retrieval practice"]
+      },
+      "source_references": [
+        {
+          "document_id": "doc:course-notes",
+          "location": {
+            "type": "page",
+            "page_number": 4
+          },
+          "excerpt": "Active recall requires retrieving information from memory."
+        },
+        {
+          "document_id": "doc:research-paper",
+          "location": {
+            "type": "section",
+            "section_title": "Retrieval Practice"
+          },
+          "excerpt": "Retrieval practice strengthens long-term memory."
+        }
+      ]
+    },
+    {
+      "id": "concept:spaced-repetition",
+      "type": "concept",
+      "label": "Spaced repetition",
+      "properties": {
+        "definition": "Reviewing information at increasing intervals."
+      },
+      "source_references": [
+        {
+          "document_id": "doc:research-paper",
+          "location": {
+            "type": "section",
+            "section_title": "Spacing Effect"
+          },
+          "excerpt": "Spacing reviews over time improves retention."
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "relationship:active-recall-prerequisite",
+      "source": "concept:active-recall",
+      "target": "concept:spaced-repetition",
+      "type": "related_to",
+      "classification": "explicit",
+      "explanation": "Example relationship retained for schema demonstration.",
+      "evidence": [
+        {
+          "document_id": "doc:course-notes",
+          "location": {
+            "type": "page",
+            "page_number": 4
+          },
+          "excerpt": "Active recall requires retrieving information from memory.",
+          "supports": "explicit"
+        }
+      ],
+      "confidence": {
+        "value": 0.95,
+        "basis": "direct_text_evidence"
+      }
+    }
+  ]
+}
