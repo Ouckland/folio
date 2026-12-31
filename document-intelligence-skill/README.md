@@ -141,6 +141,29 @@ This creates:
 
 The HTML file embeds the graph JSON and has no runtime CDN dependency. It can be opened directly in a browser.
 
+## Ask a source-grounded question
+
+```powershell
+.\.venv\Scripts\python.exe scripts\ask_graph.py knowledge-graph.json --question "What is Active recall?" --concept "Active recall" --provider mock --output answer.json --pretty
+```
+
+Compare two concepts:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\ask_graph.py knowledge-graph.json --compare "Active recall" "Spaced repetition" --provider mock --output comparison.json --pretty
+```
+
+The answer CLI uses graph-aware lexical retrieval, concept/relationship evidence, contradiction detection, missing-evidence handling, optional conversation history, and provider-independent answer generation. Real OpenAI-compatible providers use `--provider openai` and the same API-key/base-url/model options as semantic analysis.
+
+Answer output contains:
+
+- Answer text.
+- Status: `answered`, `insufficient_evidence`, or `contradictory`.
+- Confidence.
+- Evidence.
+- `external_knowledge_used: false`.
+- Retrieval context.
+
 ## Supported formats
 
 - PDF: page-level boundaries; pypdf text extraction; scanned PDF OCR is not supported.

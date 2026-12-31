@@ -19,6 +19,8 @@ from .providers import LLMProvider, MockProvider, OpenAICompatibleProvider, Prov
 from .semantic import analyze_chunks
 from .graph_builder import build_graph
 from .graph_integrity import validate_graph_integrity
+from .retrieval import GraphRetriever, RetrievalContext
+from .reasoning import answer_compare, answer_question
 from .visualization import (
     VISUALIZATION_SCHEMA_VERSION,
     VisualizationError,
@@ -49,6 +51,10 @@ __all__ = [
     "analyze_chunks",
     "build_graph",
     "validate_graph_integrity",
+    "GraphRetriever",
+    "RetrievalContext",
+    "answer_compare",
+    "answer_question",
     "VISUALIZATION_SCHEMA_VERSION",
     "VisualizationError",
     "render_html",

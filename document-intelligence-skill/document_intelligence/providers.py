@@ -102,6 +102,8 @@ class MockProvider(LLMProvider):
             return self._concepts(chunks)
         if task == "relationship_discovery":
             return self._relationships(payload.get("concepts", []), chunks)
+        if task == "answer_question":
+            return self._answer(payload)
         raise ProviderError("Mock provider received an unsupported task.")
 
     def _concepts(self, chunks):
@@ -278,3 +280,71 @@ class MockProvider(LLMProvider):
                         "evidence": evidence + target_evidence,
                     })
         return {"relationships": relationships}
+
+    def _answer(self, payload):
+        context = payload.get("context", {})
+        concepts = context.get("concepts", [])
+        evidence = context.get("evidence", [])
+        relationships = context.get("relationships", [])
+        contradictions = context.get("contradictions", [])
+        question = payload.get("question", "")
+        if context.get("missing_evidence") or not evidence:
+            return {
+                "answer": "No source-grounded evidence was found for this question.",
+                "status": "insufficient_evidence",
+                "confidence": 0,
+                "evidence": [],
+                "external_knowledge_used": False,
+            }
+        if contradictions:
+            contradiction = contradictions[0]
+            return {
+                "answer": (
+                    "Contradictory evidence was found. "
+                    + contradiction.get("explanation", "")
+                ).strip(),
+                "status": "contradictory",
+                "confidence": 0.85,
+                "evidence": contradiction.get("evidence", []),
+                "external_knowledge_used": False,
+            }
+        if context.get("mode") == "compare" and len(concepts) >= 2:
+            first = concepts[0]
+            second = concepts[1]
+            answer = (
+                f"{first['label']}: {first.get('definition') or first.get('description') or 'No definition was found.'} "
+                f"{second['label']}: {second.get('definition') or second.get('description') or 'No definition was found.'}"
+            )
+        elif (
+            re.search(r"\b(?:what is|define|describe|explain)\b", question, re.I)
+            and concepts
+        ):
+            concept = concepts[0]
+            answer = (
+                concept.get("definition")
+                or concept.get("description")
+                or "No source-grounded definition was found."
+            )
+        elif relationships:
+            relationship = relationships[0]
+            answer = (
+                f"{relationship['source']} {relationship['type']} "
+                f"{relationship['target']}. "
+                f"{relationship.get('explanation', '')}"
+            ).strip()
+        elif concepts:
+            concept = concepts[0]
+            answer = (
+                concept.get("definition")
+                or concept.get("description")
+                or "No source-grounded definition was found."
+            )
+        else:
+            answer = evidence[0].get("excerpt", "")
+        return {
+            "answer": answer,
+            "status": "answered",
+            "confidence": 0.85 if evidence else 0,
+            "evidence": evidence,
+            "external_knowledge_used": False,
+        }

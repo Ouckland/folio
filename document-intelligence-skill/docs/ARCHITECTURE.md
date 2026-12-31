@@ -73,6 +73,15 @@ Structural schema validation and semantic integrity validation are separate chec
 
 Visualization consumes only the standardized graph JSON. It does not import Folio, call an LLM, or require a frontend framework. The standalone HTML embeds graph JSON and uses vanilla JavaScript/SVG. Mermaid and text outputs remain useful where interactive HTML is unavailable.
 
+## Phase 5 reasoning and retrieval components
+
+- `document_intelligence/retrieval.py`: Graph index, lexical search, concept aliases, relationship traversal, comparison, contradiction lookup, evidence deduplication, and retrieval context.
+- `document_intelligence/reasoning.py`: Provider-independent source-grounded answer generation, response validation, missing-evidence handling, contradiction status, comparison, and conversation history.
+- `document_intelligence/reasoning_cli.py` and `scripts/ask_graph.py`: Question/comparison CLI and answer JSON output.
+- `document_intelligence/providers.py`: Deterministic mock answer task plus existing OpenAI-compatible real provider.
+
+Retrieval is deterministic and lexical; no vector database or embeddings are required. Real provider answers receive only graph retrieval context and must return source-grounded JSON. External knowledge is explicitly rejected.
+
 ## Graph boundary
 
 The JSON knowledge graph is the stable interface. Folio integration will eventually use a separate adapter to translate graph data into Folio's existing structures. The skill will not know about Folio's database representation.
