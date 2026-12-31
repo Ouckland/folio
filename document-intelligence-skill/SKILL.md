@@ -33,7 +33,7 @@ Do not activate for simple file-format conversion, a one-file summary with no kn
 - Host-agent access to run the skill's local Python scripts.
 - Optional provider credentials only when semantic LLM analysis is requested in a later phase.
 
-The initial skill foundation validates and documents the knowledge graph interface. Document extraction and semantic analysis are intentionally not implemented until later phases.
+The skill currently implements document discovery/extraction, chunking, semantic analysis, knowledge graph generation, visualization, graph-aware question answering, evaluation, hardening, and release packaging. Real provider quality depends on the configured model and API contract.
 
 ## Instructions
 
@@ -61,8 +61,9 @@ The complete workflow will be implemented across later phases:
 7. Validate the graph.
 8. Generate JSON, Mermaid, and optional standalone HTML outputs.
 9. Retrieve graph evidence for subsequent questions.
+10. Evaluate, harden, and package the standalone skill.
 
-Phase 1 establishes the architecture and schema only. It does not process documents or call an LLM.
+Phases 1–6 are implemented. The mock provider works offline. A real OpenAI-compatible provider can be configured explicitly. The current live free-provider behavior may not reliably follow the strict evidence-backed JSON contract.
 
 ## Tool execution guidance
 

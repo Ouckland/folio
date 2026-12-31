@@ -1,0 +1,28 @@
+{
+  "dataset_version": "1.0.0",
+  "title": "Document Intelligence representative evaluation",
+  "cases": [
+    {
+      "case_id": "learning-techniques",
+      "description": "Active recall and spaced repetition are complementary learning strategies.",
+      "expected_concepts": [
+        "Active recall",
+        "Spaced repetition",
+        "retrieving information from memory",
+        "reviewing information at increasing intervals"
+      ],
+      "expected_relationships": [
+        {
+          "source": "Active recall",
+          "type": "similar_to",
+          "target": "Spaced repetition"
+        }
+      ],
+      "expected_documents": [
+        "active-recall.txt",
+        "spaced-repetition.txt",
+        "learning-science.md"
+      ]
+    }
+  ]
+}

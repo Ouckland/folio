@@ -4,7 +4,7 @@ An independently usable Agent Skills project for turning authorized document col
 
 This directory is a separate project inside the Folio repository. It does not import Folio's Django applications, database models, authentication system, or internal Python modules.
 
-## Phase 2 status
+## Current status
 
 Phase 1 establishes:
 
@@ -16,7 +16,7 @@ Phase 1 establishes:
 - Example graph data.
 - Automated schema tests.
 
-Phase 2 adds authorized folder discovery and deterministic extraction for PDF, DOCX, TXT, and Markdown. Semantic analysis, retrieval, and visualization remain later phases.
+Phases 1–6 are implemented. The skill supports authorized discovery/extraction, chunking, semantic analysis, graph generation, visualization, graph-aware question answering, evaluation, hardening, and release packaging. The mock provider works offline; real-provider quality depends on the configured model and response contract.
 
 ## Setup
 
@@ -179,13 +179,40 @@ Answer output contains:
 - Markdown parsing is intentionally lightweight, not a full CommonMark implementation.
 - TXT encoding fallback is cp1252 after UTF-8 fails.
 - Extraction errors are isolated per document; a batch continues.
-- Phase 2 does not generate concepts, relationships, knowledge graphs, retrieval, or visualization.
+- Real-provider quality remains externally dependent on a configured model that follows the strict JSON/evidence contract.
+- Scanned PDF OCR is not implemented.
+- Retrieval is lexical, not vector/embedding-based.
+- No Folio adapter or question-answer evaluation dataset is included.
 
 ## Run tests
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest
 ```
+
+## Evaluate a graph
+
+```powershell
+.\.venv\Scripts\python.exe scripts\evaluate_graph.py knowledge-graph.json --dataset evaluation\dataset.json --output evaluation-report.json --pretty
+```
+
+The evaluator reports concept precision/recall, relationship precision/recall, and source-evidence verification ratio.
+
+## Check host and filesystem hardening
+
+```powershell
+.\.venv\Scripts\python.exe scripts\check_hardening.py --input-root C:\authorized\documents --output C:\authorized\output\knowledge-graph.json --pretty
+```
+
+The check reports Python/platform/module availability and rejects missing input roots, output directories, symbolic-link output targets, and output targets that would overwrite supported source documents.
+
+## Create a release package
+
+```powershell
+.\.venv\Scripts\python.exe scripts\package_release.py --output document-intelligence-skill-release.zip
+```
+
+The package excludes `.venv`, caches, `.env`, generated knowledge graphs, and test artifacts. It includes `RELEASE_MANIFEST.json` with SHA-256 hashes.
 
 ## Project boundaries
 

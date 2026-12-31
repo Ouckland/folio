@@ -21,6 +21,15 @@ from .graph_builder import build_graph
 from .graph_integrity import validate_graph_integrity
 from .retrieval import GraphRetriever, RetrievalContext
 from .reasoning import answer_compare, answer_question
+from .evaluation import evaluate_graph, load_dataset
+from .hardening import (
+    HardeningError,
+    host_environment_report,
+    validate_authorized_root,
+    validate_host_environment,
+    validate_output_target,
+)
+from .release import create_release_package
 from .visualization import (
     VISUALIZATION_SCHEMA_VERSION,
     VisualizationError,
@@ -55,6 +64,14 @@ __all__ = [
     "RetrievalContext",
     "answer_compare",
     "answer_question",
+    "evaluate_graph",
+    "load_dataset",
+    "HardeningError",
+    "host_environment_report",
+    "validate_authorized_root",
+    "validate_host_environment",
+    "validate_output_target",
+    "create_release_package",
     "VISUALIZATION_SCHEMA_VERSION",
     "VisualizationError",
     "render_html",

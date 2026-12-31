@@ -82,6 +82,16 @@ Visualization consumes only the standardized graph JSON. It does not import Foli
 
 Retrieval is deterministic and lexical; no vector database or embeddings are required. Real provider answers receive only graph retrieval context and must return source-grounded JSON. External knowledge is explicitly rejected.
 
+## Phase 6 evaluation, hardening, and distribution components
+
+- `document_intelligence/evaluation.py`: Deterministic expected-concept, expected-relationship, and source-evidence metrics.
+- `document_intelligence/hardening.py`: Authorized-root, output-target, Python/module, platform, and host environment checks.
+- `document_intelligence/release.py`: Standalone zip release packaging and SHA-256 manifest.
+- `scripts/evaluate_graph.py`, `check_hardening.py`, `package_release.py`: Evaluation, hardening, and release CLI entry points.
+- `evaluation/dataset.json`: Representative expected concept/relationship evaluation fixture.
+
+Phase 6 does not introduce Celery, Redis, a vector database, or a Folio adapter. Real-provider quality remains an external evaluation limitation.
+
 ## Graph boundary
 
 The JSON knowledge graph is the stable interface. Folio integration will eventually use a separate adapter to translate graph data into Folio's existing structures. The skill will not know about Folio's database representation.
