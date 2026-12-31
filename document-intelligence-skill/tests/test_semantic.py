@@ -169,6 +169,31 @@ def test_mock_provider_rejects_unknown_task():
         MockProvider().generate(json.dumps({"task": "unknown"}))
 
 
+def test_nemotron_alternate_concept_shape_is_normalized():
+    class AlternateProvider:
+        name = "alternate"
+
+        def generate(self, prompt, response_schema=None):
+            payload = json.loads(prompt)
+            if payload["task"] == "concept_extraction":
+                return {
+                    "task": "concept_extraction",
+                    "concept": "Active recall",
+                    "definition": "a learning technique where a person retrieves information from memory",
+                    "supporting_benefits": ["strengthens memory retrieval"],
+                    "source": {
+                        "document_id": "doc:test",
+                        "filename": "test.txt",
+                        "source_locations": [{"type": "line", "line_number": 1}],
+                    },
+                }
+            return {"relationships": []}
+
+    analysis = analyze_chunks(chunk_output(), AlternateProvider())
+    assert analysis["concepts"][0]["canonical_name"] == "Active recall"
+    assert analysis["concepts"][0]["evidence"][0]["block_id"] == "doc:test:block:0"
+
+
 def test_resume_reuses_completed_chunk_response(tmp_path):
     class CountingProvider:
         name = "counting"

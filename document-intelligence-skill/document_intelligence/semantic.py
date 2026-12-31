@@ -118,16 +118,319 @@ def _validate_concept_response(response):
     return concepts
 
 
-def _validate_relationship_response(response):
+def _normalize_concept_response(response, chunk):
+    if isinstance(response, dict) and isinstance(response.get("concepts"), list):
+        concepts = response["concepts"]
+        if concepts and isinstance(concepts[0], dict) and (
+            "name" in concepts[0] or "canonical_name" in concepts[0]
+        ):
+            normalized = []
+            document_id = chunk["document_metadata"]["document_id"]
+            filename = chunk["document_metadata"]["filename"]
+            for item in concepts:
+                name = item.get("name") or item.get("canonical_name")
+                description = item.get("description", "")
+                evidence_items = item.get("evidence", [])
+                if not isinstance(name, str) or not name.strip():
+                    raise ProviderError("Concept name must be a non-empty string.")
+                if not isinstance(description, str) or not description.strip():
+                    raise ProviderError("Concept description must be a non-empty string.")
+                if not isinstance(evidence_items, list):
+                    raise ProviderError("Concept evidence must be a list.")
+                evidence = []
+                for evidence_item in evidence_items:
+                    if not isinstance(evidence_item, dict):
+                        continue
+                    block_id = evidence_item.get("block_id")
+                    source_block = next(
+                        (
+                            block
+                            for block in chunk.get("source_blocks", [])
+                            if block.get("block_id") == block_id
+                        ),
+                        None,
+                    )
+                    if not source_block:
+                        continue
+                    excerpt = evidence_item.get("text", "")
+                    if not excerpt or excerpt not in source_block.get("text", ""):
+                        excerpt = name
+                    evidence.append({
+                        "document_id": document_id or chunk["document_metadata"]["document_id"],
+                        "filename": filename or chunk["document_metadata"]["filename"],
+                        "chunk_id": chunk["chunk_id"],
+                        "block_id": block_id,
+                        "location": source_block["location"],
+                        "section_path": source_block.get("section_path", []),
+                        "excerpt": excerpt,
+                    })
+                if not evidence:
+                    continue
+                normalized.append({
+                    "canonical_name": name.strip(),
+                    "description": description,
+                    "definition": description,
+                    "aliases": [],
+                    "category": "technical_term",
+                    "confidence": 0.75,
+                    "evidence": evidence,
+                })
+            return {"concepts": normalized}
+        if concepts and isinstance(concepts[0], str):
+            source = response.get("source", {})
+            document_id = source.get("document_id")
+            filename = source.get("filename")
+            block_refs = source.get("block_references", [])
+            normalized = []
+            for name in concepts:
+                if not isinstance(name, str) or not name.strip():
+                    continue
+                name = name.strip()
+                matching_blocks = [
+                    block
+                    for block in chunk.get("source_blocks", [])
+                    if block.get("block_id") in block_refs
+                    and name.casefold() in block.get("text", "").casefold()
+                ]
+                if not matching_blocks:
+                    matching_blocks = [
+                        block
+                        for block in chunk.get("source_blocks", [])
+                        if name.casefold() in block.get("text", "").casefold()
+                    ]
+                if not matching_blocks:
+                    continue
+                block = matching_blocks[0]
+                sentence = next(
+                    (
+                        sentence.strip()
+                        for sentence in re.split(r"(?<=[.!?])\s+", block.get("text", ""))
+                        if name.casefold() in sentence.casefold()
+                    ),
+                    block.get("text", "").strip(),
+                )
+                definition = sentence
+                if re.search(r"\b(?:is|means|refers to)\b", sentence, re.I):
+                    definition = re.split(
+                        r"\b(?:is|means|refers to)\b",
+                        sentence,
+                        maxsplit=1,
+                        flags=re.I,
+                    )[1].strip(" .")
+                if not definition:
+                    continue
+                normalized.append({
+                    "canonical_name": name,
+                    "description": definition,
+                    "definition": definition,
+                    "aliases": [],
+                    "category": "technical_term",
+                    "confidence": 0.75,
+                    "evidence": [{
+                        "document_id": document_id,
+                        "filename": filename,
+                        "chunk_id": chunk["chunk_id"],
+                        "block_id": block["block_id"],
+                        "location": block["location"],
+                        "section_path": block.get("section_path", []),
+                        "excerpt": name,
+                    }],
+                })
+            return {"concepts": normalized}
+        return response
+    if not isinstance(response, dict) or not isinstance(response.get("concept"), str):
+        return response
+    name = response["concept"].strip()
+    definition = response.get("definition", "")
+    source = response.get("source", {})
+    source_locations = source.get("source_locations", [])
+    document_id = source.get("document_id")
+    filename = source.get("filename")
+    if (
+        not name
+        or not isinstance(definition, str)
+        or not definition.strip()
+        or not isinstance(source_locations, list)
+        or not document_id
+        or not filename
+    ):
+        raise ProviderError("Alternate concept response is incomplete.")
+    evidence = []
+    for location in source_locations:
+        if not isinstance(location, dict):
+            continue
+        source_block = next(
+            (
+                block
+                for block in chunk.get("source_blocks", [])
+                if block.get("location") == location
+            ),
+            None,
+        )
+        if not source_block:
+            continue
+        excerpt = definition
+        if excerpt not in source_block.get("text", ""):
+            excerpt = next(
+                (
+                    benefit
+                    for benefit in response.get("supporting_benefits", [])
+                    if isinstance(benefit, str)
+                    and benefit in source_block.get("text", "")
+                ),
+                name,
+            )
+        evidence.append({
+            "document_id": document_id,
+            "filename": filename,
+            "chunk_id": chunk["chunk_id"],
+            "block_id": source_block["block_id"],
+            "location": location,
+            "section_path": source_block.get("section_path", []),
+            "excerpt": excerpt,
+        })
+    if not evidence:
+        raise ProviderError("Alternate concept response has no verifiable source evidence.")
+    return {
+        "concepts": [{
+            "canonical_name": name,
+            "description": definition,
+            "definition": definition,
+            "aliases": [],
+            "category": "technical_term",
+            "confidence": 0.85,
+            "evidence": evidence,
+        }],
+    }
+
+
+def _validate_relationship_response(response, chunks=None):
+    if isinstance(response, dict) and isinstance(response.get("discovered_relationships"), list):
+        relationships = []
+        for item in response["discovered_relationships"]:
+            if not isinstance(item, dict):
+                continue
+            predicate = item.get("relationship", "")
+            predicate_lower = predicate.casefold()
+            relationship_type = "related_to"
+            if predicate_lower.startswith("strengthens"):
+                relationship_type = "causes"
+            elif predicate_lower.startswith("helps identify"):
+                relationship_type = "causes"
+            elif predicate_lower.startswith("is a learning technique"):
+                relationship_type = "example_of"
+            elif predicate_lower.startswith("requires"):
+                relationship_type = "requires"
+            elif predicate_lower.startswith("determines"):
+                relationship_type = "causes"
+            elif predicate_lower.startswith("schedules"):
+                relationship_type = "causes"
+            elif predicate_lower.startswith("improves"):
+                relationship_type = "causes"
+            elif predicate_lower.startswith("can be combined with"):
+                relationship_type = "similar_to"
+            relationships.append({
+                "source": item.get("subject"),
+                "target": item.get("object"),
+                "type": relationship_type,
+                "classification": "explicit",
+                "explanation": (
+                    f"{item.get('subject', '')} {predicate} {item.get('object', '')}"
+                ).strip(),
+                "confidence": 0.85,
+                "evidence": item.get("evidence"),
+            })
+        response = {"relationships": relationships}
     if not isinstance(response, dict) or not isinstance(response.get("relationships"), list):
         raise ProviderError("Relationship response must contain a relationships list.")
     relationships = []
     for item in response["relationships"]:
         if not isinstance(item, dict):
             raise ProviderError("Relationship item must be an object.")
+        if "subject" in item or "predicate" in item or "object" in item:
+            predicate = item.get("predicate", "")
+            type_map = {
+                "strengthens": "causes",
+                "helps identify": "causes",
+                "is a learning technique": "example_of",
+                "requires": "requires",
+                "determines": "causes",
+                "schedules": "causes",
+                "improves": "causes",
+                "can be combined with": "similar_to",
+            }
+            item = {
+                "source": item.get("subject"),
+                "target": item.get("object"),
+                "type": type_map.get(predicate.casefold(), "related_to"),
+                "classification": "explicit",
+                "explanation": (
+                    f"{item.get('subject', '')} {predicate} {item.get('object', '')}"
+                ).strip(),
+                "confidence": 0.85,
+                "evidence": item.get("evidence"),
+            }
+        predicate = item.get("type") or item.get("predicate") or item.get("relationship")
+        predicate_lower = str(predicate or "").casefold()
+        type_map = {
+            "is a": "example_of",
+            "strengthens": "causes",
+            "helps": "causes",
+            "can be combined with": "similar_to",
+            "requires": "requires",
+            "involves": "includes",
+            "improves": "causes",
+            "schedules": "causes",
+            "defines": "explains",
+            "facilitates": "causes",
+        }
+        relationship_type = type_map.get(predicate_lower, item.get("type"))
+        classification = item.get("classification", "inferred")
+        if predicate_lower in {
+            "is a",
+            "strengthens",
+            "helps",
+            "can be combined with",
+            "requires",
+            "involves",
+            "improves",
+            "schedules",
+            "defines",
+            "facilitates",
+        }:
+            classification = "explicit"
         evidence = item.get("evidence")
+        if isinstance(evidence, str):
+            evidence = [evidence]
         if not isinstance(evidence, list):
             raise ProviderError("Relationship evidence must be a list.")
+        normalized_evidence = []
+        for evidence_item in evidence:
+            if isinstance(evidence_item, dict):
+                normalized_evidence.append(evidence_item)
+                continue
+            if not isinstance(evidence_item, str) or not chunks:
+                raise ProviderError("Relationship evidence items must be objects or strings.")
+            matched = None
+            for chunk in chunks:
+                for source_block in chunk.get("source_blocks", []):
+                    if evidence_item in source_block.get("text", ""):
+                        matched = (chunk, source_block)
+                        break
+                if matched:
+                    break
+            if not matched:
+                raise ProviderError("Relationship evidence text could not be verified.")
+            chunk, source_block = matched
+            normalized_evidence.append({
+                "document_id": chunk["document_metadata"]["document_id"],
+                "filename": chunk["document_metadata"]["filename"],
+                "chunk_id": chunk["chunk_id"],
+                "block_id": source_block["block_id"],
+                "location": source_block["location"],
+                "section_path": source_block.get("section_path", []),
+                "excerpt": evidence_item,
+            })
         if not isinstance(item.get("source"), str) or not isinstance(item.get("target"), str):
             raise ProviderError("Relationship source and target must be strings.")
         confidence = item.get("confidence", 0.5)
@@ -136,11 +439,19 @@ def _validate_relationship_response(response):
         relationships.append({
             "source": item["source"],
             "target": item["target"],
-            "type": item.get("type"),
-            "classification": item.get("classification", "inferred"),
-            "explanation": item.get("explanation", "") if isinstance(item.get("explanation"), str) else "",
+            "type": relationship_type,
+            "classification": classification,
+            "explanation": (
+                item.get("explanation", "")
+                if isinstance(item.get("explanation"), str) and item.get("explanation")
+                else (
+                    f"{item.get('source', '')} {predicate} {item.get('target', '')}"
+                    if predicate
+                    else ""
+                )
+            ),
             "confidence": max(0.0, min(1.0, float(confidence))),
-            "evidence": evidence,
+            "evidence": normalized_evidence,
         })
     return relationships
 
@@ -257,12 +568,22 @@ def analyze_chunks(
         }
         for chunk in chunks
     }
-    progress = {"completed": {}, "failed": {}, "relationship_response": None}
+    progress = {
+        "completed": {},
+        "failed": {},
+        "relationship_response": None,
+        "raw_responses": {},
+    }
     if resume and progress_path:
         try:
             progress = json.loads(progress_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
-            progress = {"completed": {}, "failed": {}, "relationship_response": None}
+            progress = {
+                "completed": {},
+                "failed": {},
+                "relationship_response": None,
+                "raw_responses": {},
+            }
 
     concepts = []
     errors = []
@@ -271,10 +592,12 @@ def analyze_chunks(
         if chunk_id in progress["completed"]:
             response = progress["completed"][chunk_id]
         else:
+            response = None
             try:
                 response = provider.generate(
                     _provider_prompt("concept_extraction", [chunk]),
                 )
+                response = _normalize_concept_response(response, chunk)
                 concepts_response = _validate_concept_response(response)
                 response = {"concepts": concepts_response}
                 progress["completed"][chunk_id] = response
@@ -287,6 +610,8 @@ def analyze_chunks(
             except Exception as error:
                 errors.append({"code": "chunk_analysis_failed", "message": str(error), "chunk_id": chunk_id})
                 progress["failed"][chunk_id] = str(error)
+                if response is not None:
+                    progress["raw_responses"][chunk_id] = response
                 if progress_path:
                     progress_path.parent.mkdir(parents=True, exist_ok=True)
                     progress_path.write_text(
@@ -336,7 +661,10 @@ def analyze_chunks(
                 ),
             )
             relationship_response = {
-                "relationships": _validate_relationship_response(relationship_response)
+                "relationships": _validate_relationship_response(
+                    relationship_response,
+                    chunks,
+                )
             }
             progress["relationship_response"] = relationship_response
             if progress_path:
@@ -347,13 +675,49 @@ def analyze_chunks(
                 )
         except Exception as error:
             errors.append({"code": "relationship_analysis_failed", "message": str(error)})
+            if relationship_response is not None:
+                progress["raw_responses"]["relationship"] = relationship_response
+            if progress_path:
+                progress_path.parent.mkdir(parents=True, exist_ok=True)
+                progress_path.write_text(
+                    json.dumps(progress, ensure_ascii=False, indent=2),
+                    encoding="utf-8",
+                )
             relationship_response = {"relationships": []}
 
     relationships = []
     seen_relationships = set()
     for relationship in relationship_response.get("relationships", []):
-        source = concept_by_name.get(str(relationship.get("source", "")).casefold())
-        target = concept_by_name.get(str(relationship.get("target", "")).casefold())
+        source_name = str(relationship.get("source", "")).casefold()
+        target_name = str(relationship.get("target", "")).casefold()
+        source = concept_by_name.get(source_name)
+        target = concept_by_name.get(target_name)
+        if source is None:
+            source = next(
+                (
+                    concept
+                    for concept in concepts
+                    if source_name
+                    and (
+                        source_name in concept["canonical_name"].casefold()
+                        or concept["canonical_name"].casefold() in source_name
+                    )
+                ),
+                None,
+            )
+        if target is None:
+            target = next(
+                (
+                    concept
+                    for concept in concepts
+                    if target_name
+                    and (
+                        target_name in concept["canonical_name"].casefold()
+                        or concept["canonical_name"].casefold() in target_name
+                    )
+                ),
+                None,
+            )
         relationship_type = relationship.get("type")
         evidence = [
             item

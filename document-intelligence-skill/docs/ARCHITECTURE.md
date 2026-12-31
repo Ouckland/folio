@@ -65,6 +65,14 @@ The provider receives only chunk content and source metadata. Evidence is verifi
 
 Structural schema validation and semantic integrity validation are separate checks. Schema validation ensures the JSON contract. Integrity validation ensures generated graph semantics and references are internally consistent.
 
+## Phase 4 visualization components
+
+- `document_intelligence/visualization.py`: Structural graph validation, deterministic Mermaid rendering, standalone HTML rendering, text fallback, and output writing.
+- `document_intelligence/visualization_cli.py` and `scripts/visualize_graph.py`: Visualization CLI.
+- `tests/test_visualization.py` and `test_visualization_cli.py`: Mermaid, HTML, text, schema rejection, deterministic output, and CLI tests.
+
+Visualization consumes only the standardized graph JSON. It does not import Folio, call an LLM, or require a frontend framework. The standalone HTML embeds graph JSON and uses vanilla JavaScript/SVG. Mermaid and text outputs remain useful where interactive HTML is unavailable.
+
 ## Graph boundary
 
 The JSON knowledge graph is the stable interface. Folio integration will eventually use a separate adapter to translate graph data into Folio's existing structures. The skill will not know about Folio's database representation.

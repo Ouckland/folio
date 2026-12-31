@@ -19,6 +19,15 @@ from .providers import LLMProvider, MockProvider, OpenAICompatibleProvider, Prov
 from .semantic import analyze_chunks
 from .graph_builder import build_graph
 from .graph_integrity import validate_graph_integrity
+from .visualization import (
+    VISUALIZATION_SCHEMA_VERSION,
+    VisualizationError,
+    render_html,
+    render_mermaid,
+    render_outputs,
+    render_text,
+    validate_graph,
+)
 
 __all__ = [
     "DiscoveryReport",
@@ -40,4 +49,11 @@ __all__ = [
     "analyze_chunks",
     "build_graph",
     "validate_graph_integrity",
+    "VISUALIZATION_SCHEMA_VERSION",
+    "VisualizationError",
+    "render_html",
+    "render_mermaid",
+    "render_outputs",
+    "render_text",
+    "validate_graph",
 ]

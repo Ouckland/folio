@@ -127,6 +127,20 @@ The mock provider remains deterministic and offline. It extracts definitions and
 
 The mock provider does not hardcode sample-document concepts. It uses generic deterministic linguistic rules and source-text evidence.
 
+## Visualize a knowledge graph
+
+```powershell
+.\.venv\Scripts\python.exe scripts\visualize_graph.py knowledge-graph.json --output-dir visualization --formats mermaid,html,text
+```
+
+This creates:
+
+- `knowledge-graph.mmd`: Mermaid flowchart text.
+- `knowledge-graph.html`: Standalone interactive SVG visualization with zoom/pan, node/relationship inspection, and source evidence.
+- `knowledge-graph.txt`: Text fallback with documents, nodes, relationships, locations, and excerpts.
+
+The HTML file embeds the graph JSON and has no runtime CDN dependency. It can be opened directly in a browser.
+
 ## Supported formats
 
 - PDF: page-level boundaries; pypdf text extraction; scanned PDF OCR is not supported.
